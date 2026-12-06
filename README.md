@@ -11,6 +11,15 @@ This library replaces and unifies the legacy master's thesis research code (`ori
 1. [Physical Models & Governing Equations](#physical-models--governing-equations)
    - [Adler-Kuramoto Model](#adler-kuramoto-model)
    - [Adler-Alonso-Zanette (ALZ) Model](#adler-alonso-zanette-alz-model)
+   - [Additional Classical Models](#additional-classical-models)
+     - [Sakaguchi-Kuramoto Model](#sakaguchi-kuramoto-model)
+     - [Winfree Model](#winfree-model)
+     - [Theta-Neuron Model](#theta-neuron-model)
+     - [Stuart-Landau Model](#stuart-landau-model)
+     - [FitzHugh-Nagumo Model](#fitzhugh-nagumo-model)
+     - [Van der Pol Model](#van-der-pol-model)
+     - [Rossler Model](#rossler-model)
+     - [Lorenz Model](#lorenz-model)
    - [Topologies: Ring vs. Graph](#topologies-ring-vs-graph)
    - [Independent Control Units](#independent-control-units)
    - [Perturbation & Bit-Flip Protocol](#perturbation--bit-flip-protocol)
@@ -38,7 +47,7 @@ This library replaces and unifies the legacy master's thesis research code (`ori
 
 ## Physical Models & Governing Equations
 
-The engine integrates systems of $N$ coupled phase oscillators $\theta_k(t) \in [0, 2\pi)$ for $k \in \{0, \dots, N-1\}$ using the adaptive Runge-Kutta-Fehlberg 4(5) solver (`gsl_odeiv2_step_rkf45`) provided by the GNU Scientific Library (GSL).
+The engine integrates systems of $N$ coupled oscillators $k \in \{0, \dots, N-1\}$ using the adaptive Runge-Kutta-Fehlberg 4(5) solver (`gsl_odeiv2_step_rkf45`) provided by the GNU Scientific Library (GSL). Phase models evolve a single angle $\theta_k(t) \in [0, 2\pi)$ per oscillator; amplitude, neuron, and chaotic models evolve $d=2$ or $d=3$ real state components. The complete state is stored as a flat, node-major vector of length $N \times d$.
 
 ### Adler-Kuramoto Model
 
@@ -58,20 +67,103 @@ In contrast to Kuramoto coupling which depends on phase differences $\sin(\theta
 
 ### Additional Classical Models
 
-All models use the same ring/graph topology, control-unit gating, output layout, binarization, and seeding as the phase models above. Multi-dimensional models use a node-major state vector of length $N \times d$.
+All additional models use the same ring/graph topology, control-unit gating, output layout, binarization, seeding, and perturbation workflow as Kuramoto/ALZ. Multi-dimensional models use a flat, node-major state vector of length $N \times d$.
 
-| Model (`-M`) | State | Equations | Default observable |
-|---|---|---|---|
-| `sakaguchi-kuramoto` / `sk` | 1 | $\dot\theta_k = W_k + \Gamma_k\cos\theta_k + K_k\sum_l A_{kl}\sin(\theta_l-\theta_k-\alpha)$ | `phase` |
-| `winfree` | 1 | $\dot\theta_k = W_k + \frac{K_k}{N}\sum_l A_{kl}(1+\cos\theta_l)(-\sin\theta_k)$ | `phase` |
-| `theta-neuron` / `theta` | 1 | $\dot\theta_k = 1-\cos\theta_k + (1+\cos\theta_k)\left[\eta_k + K_k\sum_l A_{kl}P_n(\theta_l)\right]$ | `phase` |
-| `stuart-landau` / `sl` | 2 | $\dot z_k = (\mu+i\omega_k)z_k - |z_k|^2z_k + K_k\sum_l A_{kl}(z_l-z_k)$ | `amplitude` |
-| `fitzhugh-nagumo` / `fhn` | 2 | $\dot v_k = v_k - v_k^3/3 - w_k + I + K_k\sum_l A_{kl}(v_l-v_k)$, $\dot w_k = \epsilon(v_k+a-bw_k)$ | `v` |
-| `van-der-pol` / `vdp` | 2 | $\dot x_k = y_k$, $\dot y_k = \mu(1-x_k^2)y_k - x_k + K_k\sum_l A_{kl}(x_l-x_k)$ | `x` |
-| `rossler` | 3 | $\dot x_k=-y_k-z_k+\text{coupling}$, $\dot y_k=x_k+ay_k$, $\dot z_k=b+z_k(x_k-c)$ | `x` |
-| `lorenz` | 3 | $\dot x_k=\sigma(y_k-x_k)+\text{coupling}$, $\dot y_k=x_k(\rho-z_k)-y_k$, $\dot z_k=x_ky_k-\beta z_k$ | `x` |
+| Model (`-M`) | State | Default observable |
+|---|---|---|
+| `sakaguchi-kuramoto` / `sk` | 1 phase | `phase` |
+| `winfree` | 1 phase | `phase` |
+| `theta-neuron` / `theta` / `qif` | 1 phase | `phase` |
+| `stuart-landau` / `sl` | 2 real | `amplitude` |
+| `fitzhugh-nagumo` / `fhn` | 2 real | `v` |
+| `van-der-pol` / `vdp` | 2 real | `x` |
+| `rossler` | 3 real | `x` |
+| `lorenz` | 3 real | `x` |
 
-For `theta-neuron`, $P_n(\theta)=a_n(1-\cos\theta)^n$ is normalized so $\int_0^{2\pi}P_n\,d\theta=2\pi$; the default is $n=2$, $a_2=2/3$. For the diffusive 2D/3D models, coupling acts on the first state component only. `--model-param key=value` can override any model-specific parameter.
+Common conventions:
+
+- For these models $K_k = K$ for every node. The alternating sign $K_k=(-1)^kK$ is used only by Kuramoto and ALZ.
+- $\Gamma$ is valid only for Kuramoto, ALZ, and Sakaguchi-Kuramoto. A nonzero `-g` is rejected for the other models.
+- `-w / --W` supplies $W_k$ for Sakaguchi-Kuramoto, Winfree, Stuart-Landau, and $\eta_k$ for the theta neuron. It is ignored by FitzHugh-Nagumo, Van der Pol, Rossler, and Lorenz.
+- $\mathcal{N}_k$ and $A_{kl}$ are the same active-neighbour set and edge weights described under [Topologies](#topologies-ring-vs-graph) and [Independent Control Units](#independent-control-units).
+- `--model-param key=value` accepts the same keys as the dedicated flags listed below.
+
+#### Sakaguchi-Kuramoto Model
+
+$$\frac{d\theta_k}{dt} = W_k + \Gamma_k\cos(\theta_k) + K\sum_{l\in\mathcal{N}_k} A_{kl}\sin(\theta_l-\theta_k-\alpha)$$
+
+- $\alpha$ is the phase lag (`--phase-lag`, default `0`).
+- `-w` sets the natural frequency $W_k$; `-g` sets the self-feedback $\Gamma_k$; `-k` sets the uniform coupling $K$.
+- Valid observables: `phase`, `sin`, `cos`. Default: `phase`.
+
+#### Winfree Model
+
+$$\frac{d\theta_k}{dt} = W_k + \frac{K}{N}\left[\sum_{l\in\mathcal{N}_k} A_{kl}\left(1+\cos\theta_l\right)\right]\left(-\sin\theta_k\right)$$
+
+- `-w` sets the natural frequency $W_k$; `-k` sets the pulse coupling $K$.
+- The neighbour pulse is $1+\cos\theta_l$, while the response function is $-\sin\theta_k$.
+- Valid observables: `phase`, `sin`, `cos`. Default: `phase`.
+
+#### Theta-Neuron Model
+
+$$\frac{d\theta_k}{dt} = 1-\cos\theta_k + \left(1+\cos\theta_k\right)\left[\eta_k + K\sum_{l\in\mathcal{N}_k} A_{kl}P_n(\theta_l)\right]$$
+
+$$P_n(\theta)=a_n(1-\cos\theta)^n,\qquad a_n=\frac{2^n(n!)^2}{(2n)!}$$
+
+- $\eta_k$ is the excitability and is supplied by `-w` (`--theta-eta` is an alias for setting it).
+- $n$ is the integer pulse power (`--theta-pulse-power`, default `2`, valid range `1..20`). The default normalization is $a_2=2/3$.
+- Valid observables: `phase`, `sin`, `cos`. Default: `phase`.
+
+#### Stuart-Landau Model
+
+Writing $z_k=x_k+iy_k$, $r_k^2=x_k^2+y_k^2$, and $\omega_k=W_k$:
+
+$$\frac{dz_k}{dt} = \left(\mu+i\omega_k\right)z_k - |z_k|^2z_k + K\sum_{l\in\mathcal{N}_k} A_{kl}\left(z_l-z_k\right)$$
+
+Equivalently:
+
+$$\dot x_k = \mu x_k-\omega_k y_k-r_k^2x_k+K\sum_l A_{kl}(x_l-x_k)$$
+$$\dot y_k = \omega_k x_k+\mu y_k-r_k^2y_k+K\sum_l A_{kl}(y_l-y_k)$$
+
+- $\mu$ is the bifurcation parameter (`--mu`, default `1`, must be non-negative); `-w` sets $\omega_k$; `-k` sets the diffusive coupling $K$.
+- Valid observables: `phase` ($\operatorname{atan2}(y_k,x_k)$), `sin`, `cos`, `real`/`re` ($x_k$), `imag`/`im` ($y_k$), `amplitude` ($\sqrt{x_k^2+y_k^2}$). Default: `amplitude`.
+
+#### FitzHugh-Nagumo Model
+
+$$\dot v_k = v_k-\frac{v_k^3}{3}-w_k+I+K\sum_{l\in\mathcal{N}_k}A_{kl}(v_l-v_k)$$
+$$\dot w_k = \epsilon\left(v_k+a-bw_k\right)$$
+
+- $\epsilon$ (`--fhn-epsilon`, default `0.08`, must be positive) is the recovery time-scale; $a$ (`--fhn-a`, default `0.7`), $b$ (`--fhn-b`, default `0.8`), and $I$ (`--fhn-current`, default `0.5`) are the standard model parameters.
+- Coupling is diffusive on $v_k$ only; `-k` sets $K$. `-w` is ignored.
+- Valid observables: `v` (membrane variable) and `w`/`recovery`. Default: `v`.
+
+#### Van der Pol Model
+
+$$\dot x_k = y_k$$
+$$\dot y_k = \mu\left(1-x_k^2\right)y_k-x_k+K\sum_{l\in\mathcal{N}_k}A_{kl}(x_l-x_k)$$
+
+- $\mu$ (`--vdp-mu`, default `1`) is the nonlinear damping; `-k` sets the diffusive coupling $K$ on $x_k$. `-w` is ignored.
+- Valid observables: `x`, `y`. Default: `x`.
+
+#### Rossler Model
+
+$$\dot x_k = -y_k-z_k+K\sum_{l\in\mathcal{N}_k}A_{kl}(x_l-x_k)$$
+$$\dot y_k = x_k+ay_k$$
+$$\dot z_k = b+z_k\left(x_k-c\right)$$
+
+- $a$ (`--rossler-a`, default `0.2`), $b$ (`--rossler-b`, default `0.2`), and $c$ (`--rossler-c`, default `5.7`) are the Rossler parameters.
+- Coupling is diffusive on $x_k$ only; `-k` sets $K$. `-w` is ignored. The default parameters produce chaotic single-oscillator dynamics.
+- Valid observables: `x`, `y`, `z`. Default: `x`.
+
+#### Lorenz Model
+
+$$\dot x_k = \sigma\left(y_k-x_k\right)+K\sum_{l\in\mathcal{N}_k}A_{kl}(x_l-x_k)$$
+$$\dot y_k = x_k\left(\rho-z_k\right)-y_k$$
+$$\dot z_k = x_ky_k-\beta z_k$$
+
+- $\sigma$ (`--lorenz-sigma`, default `10`), $\rho$ (`--lorenz-rho`, default `28`), and $\beta$ (`--lorenz-beta`, default `8/3`) are the Lorenz parameters.
+- Coupling is diffusive on $x_k$ only; `-k` sets $K$. `-w` is ignored. The default parameters produce chaotic single-oscillator dynamics.
+- Valid observables: `x`, `y`, `z`. Default: `x`.
 
 Model-specific flags:
 
@@ -86,7 +178,7 @@ Model-specific flags:
 | `--rossler-a`, `--rossler-b`, `--rossler-c` | Rossler | 0.2, 0.2, 5.7 |
 | `--lorenz-sigma`, `--lorenz-rho`, `--lorenz-beta` | Lorenz | 10, 28, 8/3 |
 
-New-model output files include the model name and active parameters, e.g. `x_model=rossler_N=4_T=1_deltaT=0.050000_range=1_a=0.200000_b=0.200000_c=5.700000.dat`. Legacy Kuramoto/ALZ filenames are unchanged.
+Generic override keys are `alpha`, `pulse`/`pulse-power`, `mu`, `epsilon`, `a`, `b`, `I`/`current`, `c`, `sigma`, `rho`, and `beta`, as appropriate for the selected model. New-model output files include the model name and active parameters, e.g. `x_model=rossler_N=4_T=1_deltaT=0.050000_range=1_a=0.200000_b=0.200000_c=5.700000.dat`. Legacy Kuramoto/ALZ filenames are unchanged.
 
 ### Topologies: Ring vs. Graph
 
@@ -110,11 +202,16 @@ A subset of $n_c$ oscillators can be designated as **independent control units**
   $$\mathcal{N}_k^{\text{active}} = \{l \in \mathcal{N}_k \mid l \notin \mathcal{CU}\}$$
 - **`exclusive` (`-e True`)**: Excludes control unit oscillators from the output files and from the spatial mean calculation during binarization.
 
+The same `neighbor_allowed()` gating applies to every model. The phase equation above illustrates the rule; for multi-dimensional models only the coupling term of the relevant state component is gated, while the local dynamics remain unchanged.
+
 ### Perturbation & Bit-Flip Protocol
 
-When perturbation testing is enabled (`-s / --perturb True`), the engine solves the unperturbed system, then applies a single-site bit-flip perturbation to oscillator $k_{\text{pert}} = \lfloor N/2 \rfloor$:
+When perturbation testing is enabled (`-s / --perturb True`), the engine solves the unperturbed system, perturbs oscillator $k_{\text{pert}} = \lfloor N/2 \rfloor$, and integrates the perturbed trajectory to output matching `pert_*` files for sensitivity and complexity comparison.
+
+For Kuramoto and ALZ, the perturbation is the legacy activity-based bit flip:
 $$\theta_{k_{\text{pert}}}^{\text{pert}} = \begin{cases} \arcsin(0) & \text{if } \sin(\theta_{k_{\text{pert}}}) \ge \frac{1}{N}\sum_j \sin(\theta_j) \\ \arcsin(1) & \text{otherwise} \end{cases}$$
-and integrates the perturbed trajectory to output matching `pert_*` files for sensitivity and complexity comparison.
+
+For all additional models, the selected observable is evaluated at every node and the component backing that observable at node $N/2$ is set to the spatial minimum when the node is at or above the spatial mean, otherwise to the spatial maximum. See §9.7 for the exact component mapping.
 
 ---
 
@@ -181,7 +278,7 @@ Running `./build/nco` without arguments or with `-h / --help` displays the full 
 | Option | Long Option | Type | Default | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **Model & Topology** | | | | |
-| `-M` | `--model` | string | `kuramoto` | Nonlinearity model: `kuramoto` or `alz`. |
+| `-M` | `--model` | string | `kuramoto` | Oscillator model: `kuramoto`, `alz`, `sakaguchi-kuramoto`/`sk`, `winfree`, `theta-neuron`/`theta`/`qif`, `stuart-landau`/`sl`, `fitzhugh-nagumo`/`fhn`, `van-der-pol`/`vdp`, `rossler`, or `lorenz`. |
 | `-Z` | `--topology` | string | `ring` | Interaction topology: `ring` or `graph`. |
 | `-A` | `--adjacency` | path | `""` | Adjacency matrix file ($N$ rows of binary digits, required for `graph`). |
 | **Integration Parameters** | | | | |
@@ -189,14 +286,14 @@ Running `./build/nco` without arguments or with `-h / --help` displays the full 
 | `-T` | `--time` | int | required | Total simulation time ($T > 0$). |
 | `-d` | `--delta` | double | required | Timestep $\Delta t$ ($steps = T / \Delta t$). |
 | `-r` | `--range` | int | required | Nearest-neighbour coupling range ($r \neq 0$). |
-| `-w` | `--W` | double | `0.0` | Natural frequency parameter $W$. |
-| `-g` | `--gamma` | double | `0.0` | Self-feedback parameter $\Gamma$. |
-| `-k` | `--K` | double | `0.0` | Interaction coupling constant $K$ (alternating $(-1)^k K$). |
+| `-w` | `--W` | double | `0.0` | Natural frequency/drive $W$; for the theta neuron this is the excitability $\eta$. Ignored by FitzHugh-Nagumo, Van der Pol, Rossler, and Lorenz. |
+| `-g` | `--gamma` | double | `0.0` | Self-feedback parameter $\Gamma$; valid only for Kuramoto, ALZ, and Sakaguchi-Kuramoto. |
+| `-k` | `--K` | double | `0.0` | Coupling constant $K$. Alternates as $(-1)^k K$ for Kuramoto/ALZ; uniform for all other models. |
 | | `--tol` | double | `1e-6` | GSL adaptive RKF45 absolute tolerance. |
 | | `--param-file` | path | `""` | Legacy parameter file containing heterogeneous $W_k, \Gamma_k, K_k, \theta_k(0)$. |
 | **Observables & Formatting** | | | | |
 | `-p` | `--path` | path | `./` | Directory where output files are written. |
-| `-a` | `--activity` | string | `phase` | Activity transform: `phase` (angle), `sin`, or `cos`. |
+| `-a` | `--activity` | string | model-specific | Observable: phase models `phase`/`sin`/`cos`; Stuart-Landau adds `amplitude`/`real`/`imag`; FitzHugh-Nagumo `v`/`w`; Van der Pol `x`/`y`; Rossler/Lorenz `x`/`y`/`z`. |
 | `-b` | `--binarize` | bool | `False` | Binarize values against spatial mean: $1$ if $A_k \ge \langle A \rangle$, else $0$. |
 | `-t` | `--transposed` | tristate | `False` | Transpose layout: `False` (standard), `True` (both), `Only` (only transposed). |
 | `-x` | `--transient` | int | `0` | Number of initial timesteps dropped from transposed files. |
@@ -208,9 +305,19 @@ Running `./build/nco` without arguments or with `-h / --help` displays the full 
 | `-u` | `--cu-source` | string | `random` | Selection source: `random` or `file`. |
 | `-v` | `--cu-file` | path | `""` | Path to control unit indices file. |
 | **Initial Conditions & Seeding** | | | | |
-| `-i` | `--ic-source` | string | `random` | Phase source: `random` or `file`. |
-| `-f` | `--ic-file` | path | `""` | Path to initial conditions file ($N$ phase floats). |
-| | `--seed` | uint64 | `0` | Deterministic RNG seed ($0 = \text{system clock}$). |
+| `-i` | `--ic-source` | string | `random` | Initial-state source: `random` or `file`. |
+| `-f` | `--ic-file` | path | `""` | Initial-state file with $N \times d$ node-major floats. |
+| `-S` | `--seed` | uint64 | `0` | Deterministic RNG seed ($0 = \text{system clock}$). |
+| **Model Parameters** | | | | |
+| | `--phase-lag` | double | `0` | Sakaguchi-Kuramoto phase lag. |
+| | `--theta-eta` | double | `0` | Theta-neuron excitability (alias for setting `-w`). |
+| | `--theta-pulse-power` | double | `2` | Theta-neuron pulse power, integer `1..20`. |
+| | `--mu` | double | `1` | Stuart-Landau bifurcation parameter. |
+| | `--fhn-epsilon`, `--fhn-a`, `--fhn-b`, `--fhn-current` | double | `0.08`, `0.7`, `0.8`, `0.5` | FitzHugh-Nagumo parameters. |
+| | `--vdp-mu` | double | `1` | Van der Pol damping. |
+| | `--rossler-a`, `--rossler-b`, `--rossler-c` | double | `0.2`, `0.2`, `5.7` | Rossler parameters. |
+| | `--lorenz-sigma`, `--lorenz-rho`, `--lorenz-beta` | double | `10`, `28`, `8/3` | Lorenz parameters. |
+| | `--model-param` | key=value | `""` | Generic model-parameter override; repeatable. |
 | **Informational** | | | | |
 | `-h` | `--help` | flag | | Display full help manual and exit ($0$). |
 | `-V` | `--version` | flag | | Display program version and exit ($0$). |
@@ -241,9 +348,18 @@ Produces both `binarized_activity_sin_...` and `pert_binarized_activity_sin_...`
 ./build/nco -M kuramoto -Z ring -N 300 -T 400 -d 0.1 -r 2 \
     -w 1.5 -g 1.0 -k 0.8 \
     -c 5 -m influential -e True -b True \
-    --seed 424242 \
+    -S 424242 \
     -p ./results/
 ```
+
+#### 4. Chaotic 3D Oscillator Run
+```bash
+./build/nco -M rossler -Z ring -N 20 -T 20 -d 0.01 -r 1 \
+    -k 0.1 -a x \
+    -S 424242 \
+    -p ./results/
+```
+The same run can use the preset wrapper: `./build/rossler -Z ring -N 20 -T 20 -d 0.01 -r 1 -k 0.1 -a x -S 424242 -p ./results/`. Use a smaller timestep for Rossler/Lorenz than for phase models; chaotic trajectories are sensitive to the integrator and initial state.
 
 ---
 
@@ -341,6 +457,13 @@ Whitespace-separated text containing:
 <theta_0(0)> ... <theta_{N-1}(0)>
 ```
 
+#### 4. Modern Initial-State File (`-f FILE`)
+Whitespace-separated text containing exactly $N \times d$ values in node-major order:
+```text
+<node_0_component_0> <node_0_component_1> ... <node_{N-1}_component_{d-1}>
+```
+For a phase model $d=1$; for Stuart-Landau/FitzHugh-Nagumo/Van der Pol $d=2$; for Rossler/Lorenz $d=3$. The order is oscillator by oscillator, not component by component.
+
 ### Output Filename Conventions
 
 The simulator preserves exact legacy naming templates consumed by downstream WolframScript and Python scripts:
@@ -354,6 +477,15 @@ The simulator preserves exact legacy naming templates consumed by downstream Wol
   *(Note: Graph solvers use `[pert_]transposed_binarized_activity_...dat`)*
 - **Positional Solvers**:
   `<outdir>[pert_][transposed_]binarized_activity_<a>_<input_filename>` (no `.dat` suffix)
+
+For all additional models the filename is generated by `model_filename()`:
+
+- **Model Files**:
+  `[transposed_][pert_][binarized_]<observable>_model=<model>_N=.._T=.._deltaT=.._range=..[params].dat`
+- **Model Files With Control Units**:
+  Same as above plus `_IndependentControlUnits=<c>` before `.dat`.
+- **Parameter suffixes**:
+  Sakaguchi-Kuramoto `_alpha=..`; theta neuron `_pulse=..`; Stuart-Landau `_mu=..`; FitzHugh-Nagumo `_epsilon=.._a=.._b=.._I=..`; Van der Pol `_mu=..`; Rossler `_a=.._b=.._c=..`; Lorenz `_sigma=.._rho=.._beta=..`. Winfree has no extra suffix.
 
 ### Matrix Orientations & Binarization
 
@@ -579,18 +711,30 @@ This section explains, in plain terms, what every flag, mode, and case in `nco` 
 
 ### 9.1 Models (`-M / --model`)
 
-The model selects the coupling nonlinearity in the right-hand side ODE (`rhs()`, `src/solver.cpp:48-70`). Every oscillator $k$ evolves as:
+The model selects the state dimension and the right-hand side used by `rhs()` for Kuramoto/ALZ or `model_rhs()` for all other models. Full equations are in [Physical Models & Governing Equations](#physical-models--governing-equations).
 
-$$f_k = W_k + \Gamma_k \cos(\theta_k) + K_k \sum_{l \in \mathcal{N}_k} A_{kl} \cdot (\text{nonlinearity})$$
+| Flag value | Aliases | Model | State | Default observable |
+|------------|---------|-------|-------|-------------------|
+| `kuramoto` | `ck`, `adler-kuramoto` | Adler-Kuramoto phase model | 1 phase | `phase` |
+| `alz` | `adler-alonso`, `alonso` | Adler-Alonso-Zanette phase model | 1 phase | `phase` |
+| `sakaguchi-kuramoto` | `sakaguchi`, `sk` | Sakaguchi-Kuramoto phase model | 1 phase | `phase` |
+| `winfree` | — | Winfree pulse-coupled phase model | 1 phase | `phase` |
+| `theta-neuron` | `theta`, `qif` | Ermentrout-Kopell theta neuron | 1 phase | `phase` |
+| `stuart-landau` | `stuart_landau`, `sl` | Stuart-Landau amplitude oscillator | 2 real | `amplitude` |
+| `fitzhugh-nagumo` | `fitzhugh_nagumo`, `fhn` | FitzHugh-Nagumo neuron | 2 real | `v` |
+| `van-der-pol` | `van_der_pol`, `vdp` | Van der Pol relaxation oscillator | 2 real | `x` |
+| `rossler` | — | Rossler chaotic oscillator | 3 real | `x` |
+| `lorenz` | — | Lorenz chaotic oscillator | 3 real | `x` |
 
-where $K_k = (-1)^k K$ (sign alternates with node index) and the sum is over allowed neighbours (see §9.4).
+Coupling and parameter rules:
 
-| Flag value | Aliases | Model | Nonlinearity term | Coupling character |
-|------------|---------|-------|-------------------|-------------------|
-| `kuramoto` | `ck`, `adler-kuramoto` | Adler-Kuramoto | $K_k \sum_l A_{kl} \sin(\theta_l - \theta_k)$ | Phase-difference sine; coupling vanishes when neighbours are in phase. |
-| `alz` | `adler-alonso`, `alonso` | Adler-Alonso-Zanette | $K_k \sum_l A_{kl} \cos(\theta_l)$ | Mean-field cosine driving; each neighbour contributes its own $\cos(\theta_l)$ regardless of $\theta_k$. |
+- Kuramoto and ALZ use the legacy self-feedback/natural-frequency form and alternating $K_k=(-1)^kK$.
+- Sakaguchi-Kuramoto also accepts $\Gamma$; its coupling is the Kuramoto sine with phase lag $\alpha$.
+- All other models use a uniform $K_k=K$ and reject nonzero `-g`.
+- `-w` means natural frequency for Sakaguchi-Kuramoto, Winfree, and Stuart-Landau, and excitability $\eta$ for the theta neuron. It is ignored by FitzHugh-Nagumo, Van der Pol, Rossler, and Lorenz.
+- Valid observables follow the state: phase models `phase`/`sin`/`cos`; Stuart-Landau adds `amplitude`/`real`/`imag`; FitzHugh-Nagumo `v`/`w`; Van der Pol `x`/`y`; Rossler/Lorenz `x`/`y`/`z`.
 
-**What this means:** Kuramoto coupling is relative — it pulls oscillators toward their neighbours' phases. ALZ coupling is absolute-ish — each neighbour exerts a fixed push $\cos(\theta_l)$ that does not depend on the target's phase. The self-feedback term $\Gamma_k \cos(\theta_k)$ and natural frequency $W_k$ are present in both models.
+**What this means:** Kuramoto coupling is relative — it pulls oscillators toward their neighbours' phases. ALZ coupling is absolute-ish — each neighbour exerts a fixed push $\cos(\theta_l)$ that does not depend on the target's phase. The additional models extend the same neighbour/control-unit framework to phase pulses, complex amplitudes, neuron variables, and three-dimensional chaotic state vectors.
 
 ### 9.2 Topologies (`-Z / --topology`)
 
@@ -604,15 +748,23 @@ where $K_k = (-1)^k K$ (sign alternates with node index) and the sum is over all
 
 ### 9.3 Activity transform (`-a / --activity`)
 
-Selects the observable $A_k$ written to output at each timestep (`transform_activity()`, `src/solver.cpp:72-87`):
+Selects the observable $A_k$ written to output at each timestep (`transform_activity()` for Kuramoto/ALZ, `model_observable()` for all other models):
 
-| Flag value | Computed as | Use case |
-|------------|-------------|----------|
-| `phase` | Raw angle $\theta_k \in [0, 2\pi)$ | General phase dynamics; legacy positional solvers fold via $\asin(\sin(\theta_k))$ for bit-identical output. |
-| `sin` | $\sin(\theta_k)$ | Binarized activity for Lempel-Ziv complexity; common in chimera/spacetime plots. |
-| `cos` | $\cos(\theta_k)$ | Alternative activity; used by some ALZ analyses. |
+| Flag value | Computed as | Valid models | Use case |
+|------------|-------------|--------------|----------|
+| `phase` | Raw phase $\theta_k$; for Stuart-Landau, $\operatorname{atan2}(y_k,x_k)$ | Phase models, Stuart-Landau | General phase dynamics; legacy positional solvers fold via $\asin(\sin(\theta_k))$ for bit-identical output. |
+| `sin` | $\sin(\theta_k)$ (or sine of the Stuart-Landau phase) | Phase models, Stuart-Landau | Binarized activity for Lempel-Ziv complexity; common in chimera/spacetime plots. |
+| `cos` | $\cos(\theta_k)$ (or cosine of the Stuart-Landau phase) | Phase models, Stuart-Landau | Alternative activity; used by some ALZ analyses. |
+| `amplitude` / `amp` / `abs` | $\sqrt{x_k^2+y_k^2}$ | Stuart-Landau | Oscillation envelope. |
+| `real` / `re` | $x_k$ | Stuart-Landau | Real part of the complex amplitude. |
+| `imag` / `im` | $y_k$ | Stuart-Landau | Imaginary part of the complex amplitude. |
+| `v` / `voltage` | $v_k$ | FitzHugh-Nagumo | Membrane variable. |
+| `w` / `recovery` | $w_k$ | FitzHugh-Nagumo | Recovery variable. |
+| `x` | $x_k$ | Van der Pol, Rossler, Lorenz | First state component. |
+| `y` | $y_k$ | Van der Pol, Rossler, Lorenz | Second state component. |
+| `z` | $z_k$ | Rossler, Lorenz | Third state component. |
 
-Default: `phase`. This choice also feeds into the perturbation protocol (§9.7), because the bit-flip decision compares the *activity* mean, not the raw phase, unless activity is `phase`.
+Defaults are model-specific: `phase` for Kuramoto, ALZ, Sakaguchi-Kuramoto, Winfree, and theta neuron; `amplitude` for Stuart-Landau; `v` for FitzHugh-Nagumo; `x` for Van der Pol, Rossler, and Lorenz. This choice also feeds into the perturbation protocol (§9.7), because the perturbation compares the *activity* mean, not the raw state.
 
 ### 9.4 Control units (`-c`, `-m`, `-e`, `-u`, `-v`)
 
@@ -684,14 +836,19 @@ When `True`, at every timestep the activity values are converted to bits:
 When `True`, the engine performs a sensitivity test:
 
 1. Integrate the unperturbed system from the initial state, writing the normal output files.
-2. Copy the initial state and apply `bit_flip(N/2, ...)` (`src/initial_conditions.cpp:134-172`) to the single site $k_{\text{pert}} = \lfloor N/2 \rfloor$:
-   - Accumulate the activity mean over all nodes using **integer accumulation** (`int suma`) and integer division by $N$ — this lossy arithmetic is preserved exactly from the legacy BitFlipper.
-   - Compare the perturbed node's activity to the mean via `comparative()`.
-   - If activity ≥ mean: set the phase to the "low" value ($\acos(0)=\pi/2$ for cos, $\asin(0)=0$ for sin, $0.0$ for phase).
-   - If activity < mean: set the phase to the "high" value ($\acos(1)=0$ for cos, $\asin(1)=\pi/2$ for sin, $2/\pi$ for phase — note $kM2Pi = 2/\pi$, preserved from a legacy `M_2_PI` misuse).
+2. Copy the initial state and perturb the single site $k_{\text{pert}} = \lfloor N/2 \rfloor$.
 3. Re-integrate from the perturbed state and write matching `pert_*` output files.
 
-**What this means:** The perturbation creates a minimally different initial condition (one node flipped to an extreme of the activity distribution) and measures how the trajectory diverges. The pair of outputs (normal + `pert_*`) supports sensitivity/complexity analysis. The node is always $N/2$ (integer division), not randomly chosen.
+For Kuramoto and ALZ, the engine applies the legacy `bit_flip(N/2, ...)` (`src/initial_conditions.cpp`):
+
+- Accumulate the activity mean over all nodes using **integer accumulation** (`int suma`) and integer division by $N$ — this lossy arithmetic is preserved exactly from the legacy BitFlipper.
+- Compare the perturbed node's activity to the mean via `comparative()`.
+- If activity ≥ mean: set the phase to the "low" value ($\acos(0)=\pi/2$ for cos, $\asin(0)=0$ for sin, $0.0$ for phase).
+- If activity < mean: set the phase to the "high" value ($\acos(1)=0$ for cos, $\asin(1)=\pi/2$ for sin, $2/\pi$ for phase — note $kM2Pi = 2/\pi$, preserved from a legacy `M_2_PI` misuse).
+
+For all other models, `perturb_model_state()` evaluates the selected observable for every node, computes the spatial mean, and replaces the state component backing that observable at node $N/2$ with the spatial minimum when its current value is at or above the mean, otherwise with the spatial maximum. The affected component is `0` for `phase`/`sin`/`cos`/`real`/`amplitude`/`v`/`x`, `1` for `imag`/`w`/`y`, and `2` for `z`.
+
+**What this means:** The perturbation creates a minimally different initial condition (one node set to an extreme of the activity distribution) and measures how the trajectory diverges. The pair of outputs (normal + `pert_*`) supports sensitivity/complexity analysis. The node is always $N/2$ (integer division), not randomly chosen.
 
 ### 9.8 Transposed layout & transient (`-t / --transposed`, `-x / --transient`)
 
@@ -705,15 +862,26 @@ When `True`, the engine performs a sensitivity test:
 
 `-x / --transient <int>`: number of leading timesteps dropped from the **transposed** file before writing. The legacy behavior adds `+1` when `transient != 0` (`src/solver.cpp:267`), so effective drop is `transient + (transient != 0 ? 1 : 0)`. This preserves an off-by-one from the original `solverK` allocation.
 
-### 9.9 Initial conditions & seeding (`-i`, `-f`, `--seed`)
+### 9.9 Initial conditions & seeding (`-i`, `-f`, `-S`/`--seed`)
 
 | Flag | Values | Meaning |
 |------|--------|---------|
-| `-i / --ic-source` | `random` (default), `file` | Source of initial phases $\theta_k(0) \in [0, 2\pi)$. |
-| `-f / --ic-file` | path | Required when `-i file`. Contains N whitespace-separated phase floats. |
-| `--seed` | uint64, default 0 | RNG seed. `0` seeds from `std::time(nullptr)` (legacy, non-reproducible); any nonzero value gives a deterministic, reproducible run. |
+| `-i / --ic-source` | `random` (default), `file` | Source of the initial state. |
+| `-f / --ic-file` | path | Required when `-i file`. Contains $N \times d$ whitespace-separated node-major floats, where $d$ is the model state dimension. |
+| `-S / --seed` | uint64, default 0 | RNG seed. `0` seeds from `std::time(nullptr)` (legacy, non-reproducible); any nonzero value gives a deterministic, reproducible run. |
 
-Random phases use `std::rand() % 1000000000 / 1000000000.0 * 2π` (`random_phases`, `src/initial_conditions.cpp:52-59`). Cumulative wrappers write the result to `starting.txt`.
+Random initial-state distributions:
+
+| Model(s) | State dimension $d$ | Random initialization |
+|----------|---------------------|-----------------------|
+| Kuramoto, ALZ, Sakaguchi-Kuramoto, Winfree, theta neuron | 1 | Phase $\theta_k(0) \in [0,2\pi)$. |
+| Stuart-Landau | 2 | $x_k,y_k \in [-1,1]$. |
+| FitzHugh-Nagumo | 2 | $v_k \in [-2,2]$, $w_k \in [-1,1]$. |
+| Van der Pol | 2 | $x_k,y_k \in [-2,2]$. |
+| Rossler | 3 | $x_k,y_k \in [-1,1]$, $z_k \in [0,2]$. |
+| Lorenz | 3 | $x_k,y_k,z_k \in [-1,1]$. |
+
+The legacy phase generator uses `std::rand() % 1000000000 / 1000000000.0 * 2π` (`random_phases`, `src/initial_conditions.cpp`); multi-dimensional models use `random_model_state()` in `src/models.cpp`. Cumulative wrappers write the result to `starting.txt`.
 
 ### 9.10 Output filename conventions
 
@@ -726,6 +894,9 @@ The layout is chosen by `OutputNaming` (`include/nco/config.hpp:39-45`) and set 
 | `ModernGraph` | Graph topology (`-Z graph`) | `[pert_][transposed_]binarized_activity_<a>_W=.._Gamma=.._K=.._N=.._T=.._deltaT=.._range=..dat` (pert before transposed) |
 | `LegacyParam` | Positional `alz` / `closed_kuramoto` | `<path>binarized_activity_<a><input_filename>` (no `.dat`) |
 | `LegacyGraph` | Positional `kuramoto_random_graph` | `<path>{binarized_activity_,transposed_binarized_activity_,phase_}<input_filename>` |
+| Model naming | Any additional model (`sakaguchi-kuramoto` through `lorenz`) | `[transposed_][pert_][binarized_]<observable>_model=<model>_N=.._T=.._deltaT=.._range=..[params][_IndependentControlUnits=<n_c>].dat` |
+
+For additional models, `model_filename()` bypasses the legacy `OutputNaming` templates above; control units add the `_IndependentControlUnits` suffix when the modern control naming is active. In model filenames the prefix order is `transposed_`, then `pert_`, then `binarized_`.
 
 The `transposed_` prefix is inserted just before the basename (`src/filenames.cpp:42-47`), so `transposed_` comes before `pert_` in modern naming but `pert_` comes before `transposed_` in graph naming (`graph_filename`, `src/filenames.cpp:51-73`) — another legacy-preserved ordering.
 
@@ -733,8 +904,9 @@ The `transposed_` prefix is inserted just before the basename (`src/filenames.cp
 
 | Family | Wrappers | CLI style | Default activity | When to use |
 |--------|----------|-----------|------------------|-------------|
-| Unified CLI | `nco` | `getopt_long` flags | `phase` | New work; single entry point for all models/topologies. |
+| Unified CLI | `nco` | `getopt_long` flags | model-specific | New work; single entry point for all models/topologies. |
 | Modern flag | `*_no_input_needed`, `*_graph`, `*_control_units` | `getopt` flags | varies (`phase` or `sin`) | Drop-in replacement for legacy flag-based scripts. |
+| Model preset | `sakaguchi_kuramoto`, `winfree`, `theta_neuron`, `stuart_landau`, `fitzhugh_nagumo`, `van_der_pol`, `rossler`, `lorenz` | unified flags | model-specific | Convenience entry points that inject `-M <model>` and otherwise use the unified CLI. |
 | Legacy positional | `alz`, `closed_kuramoto` | `<input> <outdir/> <sin\|cos\|phase>` | user-specified | Reproducing legacy SLURM/Wolfram scripts that pass a parameter file positionally. |
 | Legacy graph positional | `kuramoto_random_graph` | `<graph_input> <outdir/>` | `sin` | Legacy random-graph simulations with weighted adjacency matrices. |
 | Cumulative | `*_control_units_cumulative` | flags | `phase` | When you need to save and reuse `starting.txt` / `control_units.txt` across runs. |
@@ -745,36 +917,52 @@ Parsed by `getopt_long` in `src/cli.cpp:151-181`:
 
 | Flag | Long | Type | Default | What it does |
 |------|------|------|---------|--------------|
-| `-M` | `--model` | string | `kuramoto` | Selects Kuramoto or ALZ coupling (§9.1). |
+| `-M` | `--model` | string | `kuramoto` | Selects one of the ten models in §9.1. |
 | `-Z` | `--topology` | string | `ring` | Selects ring or graph topology (§9.2). |
 | `-A` | `--adjacency` | path | `""` | Path to N×N `0`/`1` adjacency file (required for graph). |
 | `-N` | `--oscillators` | int | required | Number of oscillators $N$. |
 | `-T` | `--time` | int | required | Total integration time $T$; steps = $T/\Delta t$. |
 | `-d` | `--delta` | double | required | Timestep $\Delta t$. |
 | `-r` | `--range` | int | required | Ring coupling radius $r$ (ignored for graph). |
-| `-w` | `--W` | double | `0.0` | Natural frequency $W_k$ (uniform). |
-| `-g` | `--gamma` | double | `0.0` | Self-feedback $\Gamma_k$ (uniform). |
-| `-k` | `--K` | double | `0.0` | Coupling $K$; sign alternates $(-1)^k K$. |
+| `-w` | `--W` | double | `0.0` | Natural frequency $W_k$; theta-neuron excitability $\eta$; ignored by FHN/VdP/Rossler/Lorenz. |
+| `-g` | `--gamma` | double | `0.0` | Self-feedback $\Gamma_k$; valid only for Kuramoto/ALZ/Sakaguchi-Kuramoto. |
+| `-k` | `--K` | double | `0.0` | Coupling $K$; alternates $(-1)^k K$ for Kuramoto/ALZ, uniform otherwise. |
 | `--param-file` | | path | `""` | Legacy parameter file with per-node $W,\Gamma,K,\theta(0)$. |
 | `--tol` | | double | `1e-6` | GSL RKF45 absolute tolerance. |
 | `-p` | `--path` | path | `./` | Output directory (must end with `/`). |
-| `-a` | `--activity` | string | `phase` | Activity transform: phase/sin/cos (§9.3). |
+| `-a` | `--activity` | string | model-specific | Observable: phase/sin/cos, amplitude/real/imag, v/w, x/y, or x/y/z (§9.3). |
 | `-b` | `--binarize` | bool | `False` | Binarize activity against spatial mean (§9.6). |
 | `-t` | `--transposed` | tristate | `False` | Standard / both / transposed-only layout (§9.8). |
 | `-x` | `--transient` | int | `0` | Leading timesteps dropped from transposed files. |
-| `-s` | `--perturb` | bool | `False` | Single-site bit-flip sensitivity test (§9.7). |
+| `-s` | `--perturb` | bool | `False` | Single-site perturbation sensitivity test (§9.7). |
 | `-c` | `--control-units` | int | `0` | Number of pinned control units $n_c$. |
 | `-m` | `--control-mode` | string | `none` | CU coupling rule: none/influential/absorbant-controls/absorbant-others (§9.4.2). |
 | `-e` | `--exclusive` | bool | `False` | Exclude CUs from outputs and binarization mean (§9.4.3). |
 | `-u` | `--cu-source` | string | `random` | CU index source: random or file. |
 | `-v` | `--cu-file` | path | `""` | CU indices file (required if `-u file`). |
-| `-i` | `--ic-source` | string | `random` | Initial phase source: random or file. |
-| `-f` | `--ic-file` | path | `""` | Initial phases file (required if `-i file`). |
-| `--seed` | | uint64 | `0` | RNG seed; 0 = clock (legacy), nonzero = reproducible (§9.9). |
+| `-i` | `--ic-source` | string | `random` | Initial-state source: random or file. |
+| `-f` | `--ic-file` | path | `""` | Initial-state file with $N \times d$ node-major floats (required if `-i file`). |
+| `-S` | `--seed` | uint64 | `0` | RNG seed; 0 = clock (legacy), nonzero = reproducible (§9.9). |
+| `--phase-lag` | | double | `0` | Sakaguchi-Kuramoto phase lag $\alpha$. |
+| `--theta-eta` | | double | `0` | Theta-neuron excitability $\eta$ (alias for setting `-w`). |
+| `--theta-pulse-power` | | double | `2` | Theta-neuron pulse power, integer `1..20`. |
+| `--mu` | | double | `1` | Stuart-Landau bifurcation parameter. |
+| `--fhn-epsilon` | | double | `0.08` | FitzHugh-Nagumo time-scale $\epsilon$. |
+| `--fhn-a` | | double | `0.7` | FitzHugh-Nagumo parameter $a$. |
+| `--fhn-b` | | double | `0.8` | FitzHugh-Nagumo parameter $b$. |
+| `--fhn-current` | | double | `0.5` | FitzHugh-Nagumo input current $I$. |
+| `--vdp-mu` | | double | `1` | Van der Pol damping $\mu$. |
+| `--rossler-a` | | double | `0.2` | Rossler parameter $a$. |
+| `--rossler-b` | | double | `0.2` | Rossler parameter $b$. |
+| `--rossler-c` | | double | `5.7` | Rossler parameter $c$. |
+| `--lorenz-sigma` | | double | `10` | Lorenz parameter $\sigma$. |
+| `--lorenz-rho` | | double | `28` | Lorenz parameter $\rho$. |
+| `--lorenz-beta` | | double | `8/3` | Lorenz parameter $\beta$. |
+| `--model-param` | | key=value | | Generic model-parameter override; repeatable. |
 | `-h` | `--help` | flag | — | Print full manual and exit. |
 | `-V` | `--version` | flag | — | Print version and exit. |
 
-Wrapper-only flags (via `src/wrappers/common.hpp:34`): `-S / --seed` (string form of `--seed`), plus the same `-N -T -d -r -w -g -k -p -a -s -t -x -b -A -c -m -e -i -f -u -v` set.
+`-S / --seed` is accepted by both the unified CLI and all wrappers. Model-preset wrappers accept the same flag set as `nco`; the 11 legacy wrappers also expose the same modern flags through `src/wrappers/common.hpp`.
 
 ### 9.13 Quick decision tree
 
@@ -784,8 +972,11 @@ Need bit-identical legacy output?
 └─ No → Use `nco` (unified CLI)
 
 Which model?
-├─ Kuramoto (phase-difference sine) → -M kuramoto
-└─ ALZ (mean-field cosine) → -M alz
+├─ Legacy phase dynamics → -M kuramoto | alz
+├─ Other phase dynamics → -M sakaguchi-kuramoto | winfree | theta-neuron
+├─ Amplitude oscillator → -M stuart-landau
+├─ Neuron / relaxation oscillator → -M fitzhugh-nagumo | van-der-pol
+└─ Chaotic 3D oscillator → -M rossler | lorenz
 
 Which topology?
 ├─ Periodic ring → -Z ring -r <range>
@@ -799,7 +990,7 @@ Any control units?
    └─ Nodes insulated from controls → -m absorbant-others
 
 Need binarized spacetime matrix?
-├─ Yes → -b True -a sin -t Only -x <transient>
+├─ Yes → -b True -a <model-valid observable, often sin/amplitude/v/x> -t Only -x <transient>
 └─ No → -b False
 
 Need sensitivity test?
@@ -807,7 +998,7 @@ Need sensitivity test?
 └─ No → omit -s
 
 Need reproducible runs?
-├─ Yes → --seed <nonzero> [+-i file -f starting.txt -u file -v control_units.txt]
+├─ Yes → -S <nonzero> [-i file -f starting.txt -u file -v control_units.txt]
 └─ No → --seed 0 (clock)
 ```
 
