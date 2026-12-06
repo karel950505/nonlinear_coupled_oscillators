@@ -1,5 +1,7 @@
 #include "nco/filenames.hpp"
 
+#include "nco/models.hpp"
+
 #include <string>
 
 namespace nco {
@@ -68,6 +70,34 @@ std::string graph_filename(const SimConfig& cfg, bool pert, bool transposed) {
     name += "_T=" + std::to_string(cfg.T);
     name += "_deltaT=" + format_double(cfg.deltaT);
     name += "_range=" + std::to_string(cfg.range);
+    name += ".dat";
+    return name;
+}
+
+std::string model_filename(const SimConfig& cfg,
+                           bool pert,
+                           bool transposed,
+                           bool withControlSuffix) {
+    std::string name = cfg.path;
+    if (transposed) {
+        name += "transposed_";
+    }
+    if (pert) {
+        name += "pert_";
+    }
+    if (cfg.binarize) {
+        name += "binarized_";
+    }
+    name += activity_name(cfg.activity);
+    name += "_model=" + to_string(cfg.model);
+    name += "_N=" + std::to_string(cfg.N);
+    name += "_T=" + std::to_string(cfg.T);
+    name += "_deltaT=" + format_double(cfg.deltaT);
+    name += "_range=" + std::to_string(cfg.range);
+    name += model_filename_parameters(cfg);
+    if (withControlSuffix) {
+        name += "_IndependentControlUnits=" + std::to_string(cfg.controlUnitsCount);
+    }
     name += ".dat";
     return name;
 }

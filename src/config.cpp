@@ -16,7 +16,29 @@ std::string lower(std::string text) {
 }  // namespace
 
 std::string to_string(Model model) {
-    return model == Model::ALZ ? "alz" : "kuramoto";
+    switch (model) {
+        case Model::ALZ:
+            return "alz";
+        case Model::SakaguchiKuramoto:
+            return "sakaguchi-kuramoto";
+        case Model::Winfree:
+            return "winfree";
+        case Model::ThetaNeuron:
+            return "theta-neuron";
+        case Model::StuartLandau:
+            return "stuart-landau";
+        case Model::FitzHughNagumo:
+            return "fitzhugh-nagumo";
+        case Model::VanDerPol:
+            return "van-der-pol";
+        case Model::Rossler:
+            return "rossler";
+        case Model::Lorenz:
+            return "lorenz";
+        case Model::Kuramoto:
+        default:
+            return "kuramoto";
+    }
 }
 
 std::string to_string(Activity activity) {
@@ -25,6 +47,22 @@ std::string to_string(Activity activity) {
             return "sin";
         case Activity::Cos:
             return "cos";
+        case Activity::Real:
+            return "real";
+        case Activity::Imag:
+            return "imag";
+        case Activity::Amplitude:
+            return "amplitude";
+        case Activity::V:
+            return "v";
+        case Activity::Recovery:
+            return "w";
+        case Activity::X:
+            return "x";
+        case Activity::Y:
+            return "y";
+        case Activity::Z:
+            return "z";
         case Activity::Phase:
         default:
             return "phase";
@@ -89,6 +127,38 @@ bool parse_activity(const std::string& text, Activity& out) {
         out = Activity::Cos;
         return true;
     }
+    if (v == "real" || v == "re") {
+        out = Activity::Real;
+        return true;
+    }
+    if (v == "imag" || v == "im") {
+        out = Activity::Imag;
+        return true;
+    }
+    if (v == "amplitude" || v == "amp" || v == "abs") {
+        out = Activity::Amplitude;
+        return true;
+    }
+    if (v == "v" || v == "voltage") {
+        out = Activity::V;
+        return true;
+    }
+    if (v == "w" || v == "recovery") {
+        out = Activity::Recovery;
+        return true;
+    }
+    if (v == "x") {
+        out = Activity::X;
+        return true;
+    }
+    if (v == "y") {
+        out = Activity::Y;
+        return true;
+    }
+    if (v == "z") {
+        out = Activity::Z;
+        return true;
+    }
     return false;
 }
 
@@ -100,6 +170,38 @@ bool parse_model(const std::string& text, Model& out) {
     }
     if (v == "alz" || v == "adler-alonso" || v == "alonso") {
         out = Model::ALZ;
+        return true;
+    }
+    if (v == "sakaguchi-kuramoto" || v == "sakaguchi" || v == "sk") {
+        out = Model::SakaguchiKuramoto;
+        return true;
+    }
+    if (v == "winfree") {
+        out = Model::Winfree;
+        return true;
+    }
+    if (v == "theta-neuron" || v == "theta" || v == "qif") {
+        out = Model::ThetaNeuron;
+        return true;
+    }
+    if (v == "stuart-landau" || v == "stuart_landau" || v == "sl") {
+        out = Model::StuartLandau;
+        return true;
+    }
+    if (v == "fitzhugh-nagumo" || v == "fitzhugh_nagumo" || v == "fhn") {
+        out = Model::FitzHughNagumo;
+        return true;
+    }
+    if (v == "van-der-pol" || v == "van_der_pol" || v == "vdp") {
+        out = Model::VanDerPol;
+        return true;
+    }
+    if (v == "rossler") {
+        out = Model::Rossler;
+        return true;
+    }
+    if (v == "lorenz") {
+        out = Model::Lorenz;
         return true;
     }
     return false;

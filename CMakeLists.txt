@@ -13,6 +13,7 @@ find_package(GSL REQUIRED)
 
 add_library(nco_core STATIC
     src/config.cpp
+    src/models.cpp
     src/filenames.cpp
     src/topology.cpp
     src/initial_conditions.cpp
@@ -46,6 +47,14 @@ set(NCO_WRAPPERS
     alz
     closed_kuramoto
     kuramoto_random_graph
+    sakaguchi_kuramoto
+    winfree
+    theta_neuron
+    stuart_landau
+    fitzhugh_nagumo
+    van_der_pol
+    rossler
+    lorenz
 )
 
 foreach(wrapper IN LISTS NCO_WRAPPERS)

@@ -3,7 +3,7 @@
 
 This script executes each wrapper (and optionally the unified CLI) against
 predefined parameters and asserts that generated outputs match golden reference
-files bit-for-bit.
+files. Legacy cases are byte-exact; chaotic cases compare with a tolerance.
 """
 
 import argparse
@@ -141,7 +141,118 @@ CASES = {
         ],
         "ref": os.path.join(REF_DIR, "ck_cu"),
     },
+    "sk_sin": {
+        "bin": "sakaguchi_kuramoto",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.1", "-r", "1",
+            "-w", "0.5", "-g", "0.2", "-k", "0.3",
+            "-a", "sin", "-b", "True", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "sk_sin"),
+    },
+    "winfree_sin": {
+        "bin": "winfree",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.1", "-r", "1",
+            "-w", "0.5", "-k", "0.3",
+            "-a", "sin", "-b", "True", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "winfree_sin"),
+    },
+    "theta_sin": {
+        "bin": "theta_neuron",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.1", "-r", "1",
+            "-w", "0.5", "-k", "0.3",
+            "-a", "sin", "-b", "True", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "theta_sin"),
+    },
+    "sl_amp": {
+        "bin": "stuart_landau",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.1", "-r", "1",
+            "-w", "0.5", "-k", "0.3",
+            "-a", "amplitude", "-b", "True", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "sl_amp"),
+    },
+    "fhn_v": {
+        "bin": "fitzhugh_nagumo",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.1", "-r", "1",
+            "-k", "0.3", "-a", "v", "-b", "True", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "fhn_v"),
+    },
+    "vdp_x": {
+        "bin": "van_der_pol",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.1", "-r", "1",
+            "-k", "0.3", "-a", "x", "-b", "True", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "vdp_x"),
+    },
+    "sl_graph_cu": {
+        "bin": "stuart_landau",
+        "positional": False,
+        "args": [
+            "-Z", "graph", "-A", ADJ_FILE,
+            "-N", "5", "-T", "1", "-d", "0.1", "-r", "1", "-k", "0.3",
+            "-a", "amplitude", "-b", "True", "-t", "True",
+            "-c", "2", "-m", "influential", "-e", "True",
+            "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "sl_graph_cu"),
+    },
+    "rossler_x": {
+        "bin": "rossler",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.05", "-r", "1",
+            "-k", "0.1", "-a", "x", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "rossler_x"),
+        "comparison": "tolerance",
+        "rtol": 1e-6,
+        "atol": 1e-8,
+    },
+    "lorenz_x": {
+        "bin": "lorenz",
+        "positional": False,
+        "args": [
+            "-N", "4", "-T", "1", "-d", "0.05", "-r", "1",
+            "-k", "0.1", "-a", "x", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "lorenz_x"),
+        "comparison": "tolerance",
+        "rtol": 1e-6,
+        "atol": 1e-8,
+    },
 }
+
+
+def compare_tolerance(reference_path, output_path, rtol, atol):
+    try:
+        with open(reference_path, "r", encoding="utf-8") as reference:
+            expected = [float(value) for value in reference.read().split()]
+        with open(output_path, "r", encoding="utf-8") as output:
+            actual = [float(value) for value in output.read().split()]
+    except (OSError, ValueError):
+        return False
+
+    if len(expected) != len(actual):
+        return False
+    for exp, act in zip(expected, actual):
+        if abs(exp - act) > atol + rtol * abs(exp):
+            return False
+    return True
 
 
 def run_case(name, spec, build_dir):
@@ -183,10 +294,20 @@ def run_case(name, spec, build_dir):
             print(f"  got:      {out_files}")
             return False
 
+        comparison = spec.get("comparison", "exact")
         for fname in ref_files:
             rpath = os.path.join(ref_dir, fname)
             opath = os.path.join(out_dir, fname)
-            if not filecmp.cmp(rpath, opath, shallow=False):
+            if comparison == "tolerance":
+                if not compare_tolerance(
+                    rpath,
+                    opath,
+                    spec.get("rtol", 1e-6),
+                    spec.get("atol", 1e-8),
+                ):
+                    print(f"FAIL {name}: tolerance mismatch for {fname}")
+                    return False
+            elif not filecmp.cmp(rpath, opath, shallow=False):
                 print(f"FAIL {name}: file content mismatch for {fname}")
                 return False
 

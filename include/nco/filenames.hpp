@@ -20,6 +20,13 @@ std::string modern_filename(const SimConfig& cfg,
 // Graph-solver naming order (pert_ before transposed_).
 std::string graph_filename(const SimConfig& cfg, bool pert, bool transposed);
 
+// New-model filename. Includes the model name, observable, and model-specific
+// parameters so runs from different models cannot collide.
+std::string model_filename(const SimConfig& cfg,
+                           bool pert,
+                           bool transposed,
+                           bool withControlSuffix);
+
 // Legacy input-based naming. `kind` is one of "binarized_activity_",
 // "transposed_binarized_activity_" or "phase_".
 std::string legacy_filename(const SimConfig& cfg, const std::string& kind);

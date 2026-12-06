@@ -21,6 +21,15 @@ set(GOLDEN_CASES
     ck_graph
     alz_cu
     ck_cu
+    sk_sin
+    winfree_sin
+    theta_sin
+    sl_amp
+    fhn_v
+    vdp_x
+    sl_graph_cu
+    rossler_x
+    lorenz_x
 )
 
 foreach(case IN LISTS GOLDEN_CASES)

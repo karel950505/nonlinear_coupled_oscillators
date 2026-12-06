@@ -6,10 +6,22 @@
 
 namespace nco {
 
-// Runtime selection of the coupling nonlinearity.
+// Runtime selection of the oscillator model.
 //   Kuramoto: f_k = W_k + Gamma_k cos(y_k) + K_k * sum_l sin(y_l - y_k)
 //   ALZ:      f_k = W_k + Gamma_k cos(y_k) + K_k * sum_l cos(y_l)
-enum class Model { Kuramoto, ALZ };
+// New models are appended so legacy enum values stay stable.
+enum class Model {
+    Kuramoto,
+    ALZ,
+    SakaguchiKuramoto,
+    Winfree,
+    ThetaNeuron,
+    StuartLandau,
+    FitzHughNagumo,
+    VanDerPol,
+    Rossler,
+    Lorenz
+};
 
 // Ring = periodic nearest neighbours within +/- range (self excluded).
 // Graph = explicit weighted adjacency (0/1 per row for the modern graph tools,
@@ -28,7 +40,21 @@ enum class ControlMode {
     AbsorbantOthers
 };
 
-enum class Activity { Phase, Sin, Cos };
+// Output observable. Phase/Sin/Cos are the legacy phase-oscillator choices;
+// the remaining values select a state component for multi-dimensional models.
+enum class Activity {
+    Phase,
+    Sin,
+    Cos,
+    Real,
+    Imag,
+    Amplitude,
+    V,
+    Recovery,
+    X,
+    Y,
+    Z
+};
 enum class TriState { False, True, Only };
 
 // Which filename layout / writer behaviour to use.
@@ -42,6 +68,36 @@ enum class OutputNaming {
     ModernGraph,
     LegacyParam,
     LegacyGraph
+};
+
+struct ModelParameters {
+    // Sakaguchi-Kuramoto phase lag.
+    double phaseLag = 0.0;
+
+    // Theta neuron pulse sharpness. The excitability eta is carried by W.
+    double thetaPulsePower = 2.0;
+
+    // Stuart-Landau bifurcation parameter.
+    double stuartLandauMu = 1.0;
+
+    // FitzHugh-Nagumo parameters.
+    double fhnEpsilon = 0.08;
+    double fhnA = 0.7;
+    double fhnB = 0.8;
+    double fhnCurrent = 0.5;
+
+    // Van der Pol damping.
+    double vdpMu = 1.0;
+
+    // Rossler parameters.
+    double rosslerA = 0.2;
+    double rosslerB = 0.2;
+    double rosslerC = 5.7;
+
+    // Lorenz parameters.
+    double lorenzSigma = 10.0;
+    double lorenzRho = 28.0;
+    double lorenzBeta = 8.0 / 3.0;
 };
 
 struct Neighbor {
@@ -71,6 +127,7 @@ struct SimConfig {
     std::vector<double> Kk;
 
     Model model = Model::Kuramoto;
+    ModelParameters modelParams;
     Topology topology = Topology::Ring;
     ControlMode controlMode = ControlMode::None;
     int controlUnitsCount = 0;
@@ -86,7 +143,7 @@ struct SimConfig {
 
     // Optional input files. Empty strings mean "not supplied".
     std::string adjFile;    // graph adjacency (N lines of 0/1 characters)
-    std::string icFile;     // N initial phases
+    std::string icFile;     // N * stateDim node-major initial-state values
     std::string cuFile;     // control-unit indices
     std::string paramFile;  // legacy N,T,deltaT,range,W[],Gamma[],K[],phases[] file
 

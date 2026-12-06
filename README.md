@@ -56,6 +56,38 @@ $$\frac{d\theta_k}{dt} = W_k + \Gamma_k \cos(\theta_k) + K_k \sum_{l \in \mathca
 
 In contrast to Kuramoto coupling which depends on phase differences $\sin(\theta_l - \theta_k)$, the ALZ model features mean-field cosine driving $\cos(\theta_l)$.
 
+### Additional Classical Models
+
+All models use the same ring/graph topology, control-unit gating, output layout, binarization, and seeding as the phase models above. Multi-dimensional models use a node-major state vector of length $N \times d$.
+
+| Model (`-M`) | State | Equations | Default observable |
+|---|---|---|---|
+| `sakaguchi-kuramoto` / `sk` | 1 | $\dot\theta_k = W_k + \Gamma_k\cos\theta_k + K_k\sum_l A_{kl}\sin(\theta_l-\theta_k-\alpha)$ | `phase` |
+| `winfree` | 1 | $\dot\theta_k = W_k + \frac{K_k}{N}\sum_l A_{kl}(1+\cos\theta_l)(-\sin\theta_k)$ | `phase` |
+| `theta-neuron` / `theta` | 1 | $\dot\theta_k = 1-\cos\theta_k + (1+\cos\theta_k)\left[\eta_k + K_k\sum_l A_{kl}P_n(\theta_l)\right]$ | `phase` |
+| `stuart-landau` / `sl` | 2 | $\dot z_k = (\mu+i\omega_k)z_k - |z_k|^2z_k + K_k\sum_l A_{kl}(z_l-z_k)$ | `amplitude` |
+| `fitzhugh-nagumo` / `fhn` | 2 | $\dot v_k = v_k - v_k^3/3 - w_k + I + K_k\sum_l A_{kl}(v_l-v_k)$, $\dot w_k = \epsilon(v_k+a-bw_k)$ | `v` |
+| `van-der-pol` / `vdp` | 2 | $\dot x_k = y_k$, $\dot y_k = \mu(1-x_k^2)y_k - x_k + K_k\sum_l A_{kl}(x_l-x_k)$ | `x` |
+| `rossler` | 3 | $\dot x_k=-y_k-z_k+\text{coupling}$, $\dot y_k=x_k+ay_k$, $\dot z_k=b+z_k(x_k-c)$ | `x` |
+| `lorenz` | 3 | $\dot x_k=\sigma(y_k-x_k)+\text{coupling}$, $\dot y_k=x_k(\rho-z_k)-y_k$, $\dot z_k=x_ky_k-\beta z_k$ | `x` |
+
+For `theta-neuron`, $P_n(\theta)=a_n(1-\cos\theta)^n$ is normalized so $\int_0^{2\pi}P_n\,d\theta=2\pi$; the default is $n=2$, $a_2=2/3$. For the diffusive 2D/3D models, coupling acts on the first state component only. `--model-param key=value` can override any model-specific parameter.
+
+Model-specific flags:
+
+| Flag | Model | Default |
+|---|---|---|
+| `--phase-lag` | Sakaguchi-Kuramoto | 0 |
+| `--theta-eta` | Theta neuron | 0 |
+| `--theta-pulse-power` | Theta neuron | 2 |
+| `--mu` | Stuart-Landau | 1 |
+| `--fhn-epsilon`, `--fhn-a`, `--fhn-b`, `--fhn-current` | FitzHugh-Nagumo | 0.08, 0.7, 0.8, 0.5 |
+| `--vdp-mu` | Van der Pol | 1 |
+| `--rossler-a`, `--rossler-b`, `--rossler-c` | Rossler | 0.2, 0.2, 5.7 |
+| `--lorenz-sigma`, `--lorenz-rho`, `--lorenz-beta` | Lorenz | 10, 28, 8/3 |
+
+New-model output files include the model name and active parameters, e.g. `x_model=rossler_N=4_T=1_deltaT=0.050000_range=1_a=0.200000_b=0.200000_c=5.700000.dat`. Legacy Kuramoto/ALZ filenames are unchanged.
+
 ### Topologies: Ring vs. Graph
 
 1. **1D Periodic Ring (`--topology ring`)**:
@@ -118,6 +150,7 @@ Compiled artifacts generated in `build/`:
 - `nco`: The unified simulator executable.
 - `libnco_core.a`: Reusable static library containing all physics and solver modules.
 - `11 legacy wrappers`: Compatibility executables matching legacy research names.
+- `8 model wrappers`: Flag-style presets for the additional classical models.
 - `nco_unit_tests`: Unit test runner.
 
 ### Running the Test Suite
@@ -127,8 +160,8 @@ ctest --test-dir build --output-on-failure
 ```
 
 The test suite runs:
-- `unit_tests`: Validates mathematical helper functions, filenames, graph construction, bit-flip arithmetic, and parsers.
-- `golden_*`: 13 end-to-end integration tests that compare wrapper outputs bit-for-bit against verified golden references.
+- `unit_tests`: Validates mathematical helpers, filenames, graph construction, bit-flip arithmetic, parsers, model RHS/observables, and validation.
+- `golden_*`: 22 end-to-end integration tests. Legacy cases are bit-exact; chaotic cases use a tight relative/absolute tolerance.
 
 ---
 
@@ -233,6 +266,21 @@ For complete backward compatibility with existing SLURM, bash, and Wolfram/Mathe
 | `closed_kuramoto_control_units` | `closed_kuramoto_control_units` | Flags (`getopt`) | `phase` |
 | `alz_control_units_cumulative` | `alz_control_units_cumulative` | Flags (`getopt`) | `phase` |
 | `closed_kuramoto_control_units_cumulative` | `closed_kuramoto_control_units_cumulative` | Flags (`getopt`) | `phase` |
+
+The eight new classical models also have flag-style wrapper presets:
+
+| Wrapper | Model | Default observable |
+|---|---|---|
+| `sakaguchi_kuramoto` | `sakaguchi-kuramoto` | `phase` |
+| `winfree` | `winfree` | `phase` |
+| `theta_neuron` | `theta-neuron` | `phase` |
+| `stuart_landau` | `stuart-landau` | `amplitude` |
+| `fitzhugh_nagumo` | `fitzhugh-nagumo` | `v` |
+| `van_der_pol` | `van-der-pol` | `x` |
+| `rossler` | `rossler` | `x` |
+| `lorenz` | `lorenz` | `x` |
+
+These wrappers accept the full modern flag set, including `-Z ring|graph`, `-A`, `-c`, `-m`, `-e`, `-s`, `-i`, `-f`, `-u`, `-v`, `-p`, and `-S`. They are presets over the unified CLI, so model-specific flags such as `--phase-lag` and `--fhn-current` also work.
 
 ### CLI Families
 
@@ -368,14 +416,16 @@ This section gives a complete, auditable breakdown of every source file, its rol
 ```
 nonlinear_coupled_oscillators/
 ├── CMakeLists.txt              # Root build manifest: GSL (REQUIRED), libnco_core,
-│                               # nco CLI, 11 legacy wrappers, tests (optional)
+│                               # nco CLI, 19 wrappers, tests (optional)
 ├── README.md
+├── AGENTS.md                   # Compact build/test/architecture guidance for agents
 ├── include/nco/
 │   ├── cli.hpp                 # run_unified_cli() declaration
-│   ├── config.hpp              # SimConfig, Neighbor, enums (Model, Topology, ...)
+│   ├── config.hpp              # SimConfig, Neighbor, enums (Model, Activity, ...), ModelParameters
+│   ├── models.hpp              # model registry, state dimension, RHS, observables, validation
 │   ├── analysis.hpp            # comparative(), order_parameter(), mean_phase()
-│   ├── filenames.hpp           # modern_filename(), graph_filename(), legacy_filename()
-│   ├── initial_conditions.hpp  # seed_rng(), random_phases(), bit_flip(), readers/writers
+│   ├── filenames.hpp           # modern_filename(), graph_filename(), legacy_filename(), model_filename()
+│   ├── initial_conditions.hpp  # seed_rng(), random states/phases, bit_flip(), readers/writers
 │   ├── legacy.hpp              # read_legacy_param_file(), read_legacy_graph_file()
 │   ├── solver.hpp              # run(SimConfig) declaration
 │   └── topology.hpp            # build_ring_neighbors(), read_adjacency()
@@ -383,35 +433,45 @@ nonlinear_coupled_oscillators/
 │   ├── main.cpp                # nco entry: main() -> run_unified_cli()
 │   ├── cli.cpp                 # getopt_long parsing, validation, builds SimConfig, calls run()
 │   ├── config.cpp              # enum stringifiers + flag parsers (bool/tristate/activity/model)
+│   ├── models.cpp              # new-model RHS, state initialization, parameter validation/naming
 │   ├── solver.cpp              # rhs() ODE, transform_activity(), solve_once(), run():
 │   │                           # topology/CU/IC setup, GSL RKF45 integration, output writing
 │   ├── analysis.cpp            # comparative, order_parameter, mean_phase implementations
 │   ├── filenames.cpp           # filename template builders (six-decimal std::to_string)
 │   ├── initial_conditions.cpp  # RNG, random phases/CUs, file readers/writers, bit_flip
-│   └── legacy.cpp              # legacy parameter/graph file parsers
-│       wrappers/
-│           ├── common.hpp          # run_legacy_cli(): shared getopt for all 11 wrappers
-│           ├── alz.cpp
-│           ├── closed_kuramoto.cpp
-│           ├── kuramoto_random_graph.cpp
-│           ├── alz_no_input_needed.cpp
-│           ├── closed_kuramoto_no_input_needed.cpp
-│           ├── alz_graph.cpp
-│           ├── closed_kuramoto_graph.cpp
-│           ├── alz_control_units.cpp
-│           ├── closed_kuramoto_control_units.cpp
-│           ├── alz_control_units_cumulative.cpp
-│           └── closed_kuramoto_control_units_cumulative.cpp
+│   ├── legacy.cpp              # legacy parameter/graph file parsers
+│   └── wrappers/
+│       ├── common.hpp          # run_legacy_cli(): shared getopt for all 11 legacy wrappers
+│       ├── model_cli.hpp       # injects -M <model> preset into the unified CLI
+│       ├── alz.cpp
+│       ├── closed_kuramoto.cpp
+│       ├── kuramoto_random_graph.cpp
+│       ├── alz_no_input_needed.cpp
+│       ├── closed_kuramoto_no_input_needed.cpp
+│       ├── alz_graph.cpp
+│       ├── closed_kuramoto_graph.cpp
+│       ├── alz_control_units.cpp
+│       ├── closed_kuramoto_control_units.cpp
+│       ├── alz_control_units_cumulative.cpp
+│       ├── closed_kuramoto_control_units_cumulative.cpp
+│       ├── sakaguchi_kuramoto.cpp
+│       ├── winfree.cpp
+│       ├── theta_neuron.cpp
+│       ├── stuart_landau.cpp
+│       ├── fitzhugh_nagumo.cpp
+│       ├── van_der_pol.cpp
+│       ├── rossler.cpp
+│       └── lorenz.cpp
 ├── tests/
-│   ├── CMakeLists.txt          # nco_unit_tests + 13 golden_* ctest targets
-│   ├── unit_tests.cpp          # C++ unit tests (helpers, filenames, graph, bit-flip, parsers)
-│   ├── run_golden_tests.py     # Python driver: runs wrappers, byte-compares to golden refs
+│   ├── CMakeLists.txt          # nco_unit_tests + 22 golden_* ctest targets
+│   ├── unit_tests.cpp          # C++ unit tests (helpers, filenames, graph, bit-flip, parsers, models)
+│   ├── run_golden_tests.py     # Python driver: runs wrappers, exact or tolerance golden compare
 │   └── golden/
 │       ├── param_input.dat, graph_input.dat, adj.dat
 │       └── ref/{alz_sin,alz_cos,alz_phase,ck_sin,ck_cos,ck_phase,krg,
 │                alz_noinput,ck_noinput,alz_graph,ck_graph,alz_cu,ck_cu}/
 └── build/                      # CMake out-of-source (gitignored): nco, libnco_core.a,
-                                # 11 wrappers, nco_unit_tests, generated Makefiles
+                                # 19 wrappers, nco_unit_tests, generated Makefiles
 ```
 
 ### 8.2 Build dependency schematic
@@ -428,7 +488,7 @@ External (tests only): Python >= 3.8
                               |
         ┌───────────┬─────────┼─────────┬─────────────┐
         ▼           ▼         ▼         ▼             ▼
-   libnco_core.a   nco     (entry)   11 wrappers   tests/CMakeLists.txt
+   libnco_core.a   nco     (entry)   19 wrappers   tests/CMakeLists.txt
    (static lib)    (CLI)   src/main  (build/<name>)  |
    src/*.cpp       src/main cli.cpp   src/wrappers/*.  add_executable(nco_unit_tests)
    ├─ include/nco/*.hpp  └─ include/nco/cli.hpp  cpp  add_test(unit_tests ...)
@@ -438,37 +498,39 @@ External (tests only): Python >= 3.8
                                                       build/tests/nco_unit_tests
                                                       tests/run_golden_tests.py
                                                       ├─ build/<wrapper> binaries
-                                                      └─ tests/golden/ref/* (bit-for-bit)
+                                                      └─ tests/golden/ref/* (exact/tolerance)
 ```
 
 Link summary:
 - `libnco_core.a` links `GSL::gsl GSL::gslcblas m` and exposes `include/nco` as a public include dir.
 - `nco` links `nco_core` privately.
-- Each of the 11 wrappers links `nco_core` privately and adds `src/wrappers` to its include path (for `common.hpp`).
+- Each of the 19 wrappers links `nco_core` privately and adds `src/wrappers` to its include path (`common.hpp` for legacy wrappers, `model_cli.hpp` for model presets).
 - `nco_unit_tests` links `nco_core` privately.
 
 ### 8.3 Per-file role table
 
 | File | Role | Key symbols | Depends on | Used by |
 |------|------|-------------|------------|---------|
-| `CMakeLists.txt` | Root build manifest; requires GSL; builds lib + 13 executables + optional tests | `nco_core`, `nco`, `NCO_WRAPPERS`, `NCO_BUILD_TESTS` | GSL | CMake |
-| `include/nco/config.hpp` | Central data model: `SimConfig`, `Neighbor`, all enums | `SimConfig`, `Model`, `Topology`, `ControlMode`, `Activity`, `TriState`, `OutputNaming`, `Neighbor` | `<cstdint>`, `<string>`, `<vector>` | All `src/` + all wrappers |
+| `CMakeLists.txt` | Root build manifest; requires GSL; builds lib + 20 executables + optional tests | `nco_core`, `nco`, `NCO_WRAPPERS`, `NCO_BUILD_TESTS` | GSL | CMake |
+| `include/nco/config.hpp` | Central data model: `SimConfig`, `Neighbor`, all enums, `ModelParameters` | `SimConfig`, `Model`, `ModelParameters`, `Topology`, `ControlMode`, `Activity`, `TriState`, `OutputNaming`, `Neighbor` | `<cstdint>`, `<string>`, `<vector>` | All `src/` + all wrappers |
+| `include/nco/models.hpp` | New-model registry and RHS/observable declarations | `state_dimension()`, `model_rhs()`, `model_observable()`, `model_filename()` params, `validate_model_config()` | `config.hpp` | `src/solver.cpp`, `src/filenames.cpp`, tests |
 | `include/nco/cli.hpp` | Unified CLI entry declaration | `run_unified_cli()` | — | `src/main.cpp` |
 | `include/nco/solver.hpp` | Solver entry declaration | `run(SimConfig)` | `config.hpp` | `src/cli.cpp`, wrappers via `common.hpp` |
 | `include/nco/topology.hpp` | Neighbor graph builders | `build_ring_neighbors()`, `read_adjacency()` | `config.hpp` | `src/solver.cpp` |
 | `include/nco/analysis.hpp` | Observables | `comparative()`, `order_parameter()`, `mean_phase()` | — | `src/solver.cpp`, `src/initial_conditions.cpp` |
-| `include/nco/filenames.hpp` | Output filename templates | `modern_filename()`, `graph_filename()`, `legacy_filename()`, `format_double()` | `config.hpp` | `src/solver.cpp` |
-| `include/nco/initial_conditions.hpp` | RNG, ICs, control units, bit-flip | `seed_rng()`, `random_phases()`, `bit_flip()`, readers/writers | `config.hpp` | `src/solver.cpp` |
+| `include/nco/filenames.hpp` | Output filename templates | `modern_filename()`, `graph_filename()`, `legacy_filename()`, `model_filename()`, `format_double()` | `config.hpp` | `src/solver.cpp`, `src/models.cpp` |
+| `include/nco/initial_conditions.hpp` | RNG, ICs, control units, bit-flip | `seed_rng()`, `random_phases()`, `random_model_state()`, `bit_flip()`, readers/writers | `config.hpp` | `src/solver.cpp` |
 | `include/nco/legacy.hpp` | Legacy file parsers | `read_legacy_param_file()`, `read_legacy_graph_file()` | `config.hpp` | `src/legacy.cpp`, wrappers (`alz.cpp`, `closed_kuramoto.cpp`, `kuramoto_random_graph.cpp`) |
 | `src/main.cpp` | `nco` executable entry point | `main()` | `cli.hpp` | CMake (`nco` target) |
 | `src/cli.cpp` | `getopt_long` parser → `SimConfig` → `run()` | `run_unified_cli()`, `print_usage()` | `cli.hpp`, `config.hpp`, `legacy.hpp`, `solver.hpp`, `<getopt.h>` | `src/main.cpp` |
 | `src/config.cpp` | Enum stringifiers + flag parsers | `to_string()`, `parse_bool()`, `parse_tristate()`, `parse_activity()`, `parse_model()`, `parse_control_mode()` | `config.hpp` | `src/cli.cpp`, wrappers |
-| `src/solver.cpp` | Core integration: ODE `rhs`, activity transform, binarization, output writers, control-unit gating | `run()`, `solve_once()`, `rhs()`, `transform_activity()`, `activity_path()`, `transposed_path()` | `solver.hpp`, `analysis.hpp`, `filenames.hpp`, `initial_conditions.hpp`, `topology.hpp`, GSL | `src/cli.cpp`, wrappers |
+| `src/models.cpp` | RHS/observable dispatch, random and perturbed state creation, per-model validation and filename params | `state_dimension()`, `model_rhs()`, `model_observable()`, `random_model_state()`, `perturb_model_state()`, `validate_model_config()` | `models.hpp`, `filenames.hpp`, `initial_conditions.hpp` | `src/solver.cpp`, `src/filenames.cpp`, `src/cli.cpp`, tests |
+| `src/solver.cpp` | Core integration: ODE `rhs`, activity transform, binarization, output writers, control-unit gating | `run()`, `solve_once()`, `rhs()`, `transform_activity()`, `activity_path()`, `transposed_path()` | `solver.hpp`, `analysis.hpp`, `filenames.hpp`, `models.hpp`, `initial_conditions.hpp`, `topology.hpp`, GSL | `src/cli.cpp`, wrappers |
 | `src/analysis.cpp` | `comparative`, `order_parameter`, `mean_phase` implementations | — | `analysis.hpp` | `src/solver.cpp`, `src/initial_conditions.cpp` |
 | `src/filenames.cpp` | Filename string builders (six-decimal `std::to_string` for bit-identical names) | `format_double()`, `modern_filename()`, `graph_filename()`, `legacy_filename()` | `filenames.hpp` | `src/solver.cpp` |
 | `src/initial_conditions.cpp` | RNG seed, random phases/CUs, file readers/writers, legacy bit-flip perturbation | `seed_rng()`, `random_phases()`, `random_control_units()`, `bit_flip()`, readers/writers | `initial_conditions.hpp`, `analysis.hpp` | `src/solver.cpp` |
 | `src/legacy.cpp` | Legacy `alz`/`closed_kuramoto` param file and `kuramoto_random_graph` graph file parsers | `read_legacy_param_file()`, `read_legacy_graph_file()` | `legacy.hpp` | Wrappers (`alz.cpp`, `closed_kuramoto.cpp`, `kuramoto_random_graph.cpp`) |
-| `src/wrappers/common.hpp` | Shared `getopt` CLI for all 11 wrappers; builds `SimConfig` → `run()` | `run_legacy_cli()` | `config.hpp`, `solver.hpp`, `<unistd.h>` | All 11 wrapper `.cpp` files |
+| `src/wrappers/common.hpp` | Shared `getopt` CLI for all 11 legacy wrappers; builds `SimConfig` → `run()` | `run_legacy_cli()` | `config.hpp`, `solver.hpp`, `<unistd.h>` | All 11 legacy wrapper `.cpp` files |
 | `src/wrappers/alz.cpp` | Legacy positional `alz` wrapper | `main()` | `config.hpp`, `legacy.hpp`, `solver.hpp` | CMake |
 | `src/wrappers/closed_kuramoto.cpp` | Legacy positional `closed_kuramoto` wrapper | `main()` | `config.hpp`, `legacy.hpp`, `solver.hpp` | CMake |
 | `src/wrappers/kuramoto_random_graph.cpp` | Legacy positional graph wrapper | `main()` | `config.hpp`, `legacy.hpp`, `solver.hpp` | CMake |
@@ -480,21 +542,23 @@ Link summary:
 | `src/wrappers/closed_kuramoto_control_units.cpp` | Flag-style CK + control units wrapper | `main()` | `common.hpp` | CMake |
 | `src/wrappers/alz_control_units_cumulative.cpp` | Cumulative ALZ + IC/CU file output wrapper | `main()` | `common.hpp` | CMake |
 | `src/wrappers/closed_kuramoto_control_units_cumulative.cpp` | Cumulative CK + IC/CU file output wrapper | `main()` | `common.hpp` | CMake |
-| `tests/CMakeLists.txt` | Test build: `nco_unit_tests` + 13 `golden_*` ctest targets | `nco_unit_tests`, `GOLDEN_CASES` | Python3 | CMake root |
-| `tests/unit_tests.cpp` | C++ unit tests (helpers, filenames, graph, bit-flip, parsers) | `nco_unit_tests` binary | `nco_core` | `tests/CMakeLists.txt` |
-| `tests/run_golden_tests.py` | Python golden driver: runs wrappers, byte-compares to `tests/golden/ref/*` | `run_case()`, `main()` | build/<wrapper> binaries | `tests/CMakeLists.txt`, `ctest` |
-| `tests/golden/ref/*` | 13 verified golden output directories (bit-for-bit references) | — | — | `run_golden_tests.py` |
+| `src/wrappers/model_cli.hpp` | Preset helper: injects `-M <model>` and forwards all arguments to `run_unified_cli()` | `run_model_cli()` | `cli.hpp` | Eight model wrapper `.cpp` files |
+| `src/wrappers/{sakaguchi_kuramoto,winfree,theta_neuron,stuart_landau,fitzhugh_nagumo,van_der_pol,rossler,lorenz}.cpp` | Flag-style model wrappers | `main()` | `model_cli.hpp` | CMake |
+| `tests/CMakeLists.txt` | Test build: `nco_unit_tests` + 22 `golden_*` ctest targets | `nco_unit_tests`, `GOLDEN_CASES` | Python3 | CMake root |
+| `tests/unit_tests.cpp` | C++ unit tests (helpers, filenames, graph, bit-flip, parsers, model RHS/filenames) | `nco_unit_tests` binary | `nco_core` | `tests/CMakeLists.txt` |
+| `tests/run_golden_tests.py` | Python golden driver: runs wrappers, exact or tolerance comparison to `tests/golden/ref/*` | `run_case()`, `compare_tolerance()`, `main()` | build/<wrapper> binaries | `tests/CMakeLists.txt`, `ctest` |
+| `tests/golden/ref/*` | 22 verified golden output directories (legacy bit-exact, chaotic tolerance) | — | — | `run_golden_tests.py` |
 | `build/Makefile` | CMake-generated Make (not hand-written; regenerated on `cmake -B build`) | — | CMake | `cmake --build` |
 
 ### 8.4 Data flow through a single `nco` run
 
-1. **CLI parse** — `src/cli.cpp:run_unified_cli()` uses `getopt_long` to fill `SimConfig` (`include/nco/config.hpp`); validates model/topology/activity/control-mode; loads `--param-file` via `src/legacy.cpp` if given; selects `OutputNaming` (ModernNoControl / ModernControl / ModernGraph / LegacyParam / LegacyGraph).
-2. **Validation & defaults** — `src/solver.cpp:run()` checks `N, T, deltaT > 0`, `range != 0`; fills `Wk/Gammak/Kk` (alternating `(-1)^k K` when empty); computes `timeSteps = T / deltaT`.
+1. **CLI parse** — `src/cli.cpp:run_unified_cli()` uses `getopt_long` to fill `SimConfig` (`include/nco/config.hpp`); parses `-M/--model`, observables, and model-specific parameters; validates model/topology/activity/control-mode; loads `--param-file` via `src/legacy.cpp` if given; selects `OutputNaming` (ModernNoControl / ModernControl / ModernGraph / LegacyParam / LegacyGraph).
+2. **Validation & defaults** — `src/solver.cpp:run()` checks `N, T, deltaT > 0`, `range != 0`; fills `Wk/Gammak/Kk` if empty; calls `validate_model_config()`; sets `stateDim = state_dimension(model)` and `timeSteps = T / deltaT`.
 3. **Topology build** — ring: `src/topology.cpp:build_ring_neighbors()` (offset order `-range..-1, +1..+range`, unwrapped `controlIndex = k + offset` preserved for legacy membership tests); graph: `read_adjacency()` (N lines of `0`/`1`) or legacy graph matrix from `src/legacy.cpp`.
 4. **Control units** — select `n_c` indices (random via `random_control_units()` or file); build `isControl` mask; gate coupling in `rhs()` via `neighbor_allowed()` per `ControlMode` (Influential / AbsorbantControls / AbsorbantOthers).
-5. **Initial conditions** — random phases (`random_phases()`, `std::rand` seeded by clock or `--seed`) or file; optional `starting.txt` / `control_units.txt` writes for cumulative wrappers.
-6. **Integration** — GSL `gsl_odeiv2_driver_alloc_y_new` with `gsl_odeiv2_step_rkf45`, `absTol = 1e-6`, `hstart = 1e-6`; loop `i = 0 .. timeSteps`, calling `rhs()` which sums `sin(θ_l − θ_k)` (Kuramoto) or `cos(θ_l)` (ALZ) over allowed neighbours, plus `W_k + Γ_k cos(θ_k)`.
-7. **Per-step output** — `transform_activity()` (phase / sin / cos; legacy positional folds via `asin(sin(θ))`); optional binarization against spatial mean (`comparative(value, mean) >= 0` → 1 else 0); write activity rows and/or transposed buffer.
+5. **Initial conditions** — phase models use random phases or `N` file values; multi-dimensional models use `random_model_state()` or `N * stateDim` node-major values. `std::rand` is seeded by clock or `--seed`; optional `starting.txt` / `control_units.txt` writes remain for cumulative wrappers.
+6. **Integration** — GSL `gsl_odeiv2_driver_alloc_y_new` with `gsl_odeiv2_step_rkf45`, `absTol = 1e-6`, `hstart = 1e-6`; loop `i = 0 .. timeSteps`, calling the legacy scalar `rhs()` for Kuramoto/ALZ or `model_rhs()` for all other models over the flat `N * stateDim` state vector.
+7. **Per-step output** — `model_observable()`/`transform_activity()` (phase / sin / cos, amplitude, real/imag, v/w, x/y/z; legacy positional folds via `asin(sin(θ))`); optional binarization against spatial mean (`comparative(value, mean) >= 0` → 1 else 0); write activity rows and/or transposed buffer.
 8. **Transposed write** — after integration, write transposed matrix (oscillators × time), dropping `transient` leading steps (+1 if nonzero, legacy boundary behavior).
 9. **Perturbation** (if `-s True`) — `bit_flip(N/2, ...)` on a copy of initial state (legacy integer-accumulator mean); second `solve_once(..., pert = true)` writing `pert_*` files.
 10. **Return** — exit code 0 on success, non-zero on validation/IO/GSL failure.
@@ -511,7 +575,7 @@ Link summary:
 
 ## 9. Flag & Case Reference
 
-This section explains, in plain terms, what every flag, mode, and case in `nco` (and its 11 legacy wrappers) actually does. It is written for audit: if you need to know *exactly* what a flag changes in the simulation, start here.
+This section explains, in plain terms, what every flag, mode, and case in `nco` (and its 11 legacy + 8 model wrappers) actually does. It is written for audit: if you need to know *exactly* what a flag changes in the simulation, start here.
 
 ### 9.1 Models (`-M / --model`)
 

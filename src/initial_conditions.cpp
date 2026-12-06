@@ -75,15 +75,17 @@ void random_control_units(int N, int n, std::vector<int>& out) {
 }
 
 bool read_initial_conditions(const std::string& path, int N,
-                             std::vector<double>& out) {
+                             std::vector<double>& out, int stateDim) {
     std::ifstream input(path);
     if (!input) {
         std::cerr << "Error: cannot open initial conditions file: " << path << "\n";
         return false;
     }
-    out.assign(static_cast<std::size_t>(N), 0.0);
-    for (int i = 0; i < N; ++i) {
-        if (!(input >> out[static_cast<std::size_t>(i)])) {
+    const std::size_t count =
+        static_cast<std::size_t>(N) * static_cast<std::size_t>(stateDim);
+    out.assign(count, 0.0);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!(input >> out[i])) {
             std::cerr << "Error: initial conditions file has too few values: "
                       << path << "\n";
             return false;

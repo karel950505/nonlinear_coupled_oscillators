@@ -3,6 +3,7 @@
 #include "nco/analysis.hpp"
 #include "nco/filenames.hpp"
 #include "nco/initial_conditions.hpp"
+#include "nco/models.hpp"
 #include "nco/topology.hpp"
 
 #include <gsl/gsl_errno.h>
@@ -21,6 +22,7 @@ struct OdeParams {
     const SimConfig* cfg = nullptr;
     const std::vector<std::vector<Neighbor>>* neighbors = nullptr;
     const std::vector<char>* isControl = nullptr;
+    int stateDim = 1;
 };
 
 bool is_control(const OdeParams& params, int index) {
@@ -50,26 +52,39 @@ int rhs(double /*x*/, const double y[], double f[], void* raw) {
     const SimConfig& cfg = *params.cfg;
     const int N = cfg.N;
 
-    for (int k = 0; k < N; ++k) {
-        double sum = 0.0;
-        for (const Neighbor& neighbor : (*params.neighbors)[static_cast<std::size_t>(k)]) {
-            if (!neighbor_allowed(params, k, neighbor)) {
-                continue;
+    // Preserve the original scalar arithmetic for the two legacy models so
+    // their golden outputs remain bit-identical.
+    if (cfg.model == Model::Kuramoto || cfg.model == Model::ALZ) {
+        for (int k = 0; k < N; ++k) {
+            double sum = 0.0;
+            for (const Neighbor& neighbor :
+                 (*params.neighbors)[static_cast<std::size_t>(k)]) {
+                if (!neighbor_allowed(params, k, neighbor)) {
+                    continue;
+                }
+                if (cfg.model == Model::Kuramoto) {
+                    sum += neighbor.weight * std::sin(y[neighbor.index] - y[k]);
+                } else {
+                    sum += neighbor.weight * std::cos(y[neighbor.index]);
+                }
             }
-            if (cfg.model == Model::Kuramoto) {
-                sum += neighbor.weight * std::sin(y[neighbor.index] - y[k]);
-            } else {
-                sum += neighbor.weight * std::cos(y[neighbor.index]);
-            }
+            f[k] = cfg.Wk[static_cast<std::size_t>(k)] +
+                   cfg.Gammak[static_cast<std::size_t>(k)] * std::cos(y[k]) +
+                   cfg.Kk[static_cast<std::size_t>(k)] * sum;
         }
-        f[k] = cfg.Wk[static_cast<std::size_t>(k)] +
-               cfg.Gammak[static_cast<std::size_t>(k)] * std::cos(y[k]) +
-               cfg.Kk[static_cast<std::size_t>(k)] * sum;
+        return GSL_SUCCESS;
     }
+
+    model_rhs(cfg, *params.neighbors, *params.isControl, y, f);
     return GSL_SUCCESS;
 }
 
-double transform_activity(double phase, const SimConfig& cfg) {
+double transform_activity(const double* nodeState, const SimConfig& cfg) {
+    if (cfg.model != Model::Kuramoto && cfg.model != Model::ALZ) {
+        return model_observable(nodeState, cfg);
+    }
+
+    const double phase = nodeState[0];
     switch (cfg.activity) {
         case Activity::Sin:
             return std::sin(phase);
@@ -87,6 +102,10 @@ double transform_activity(double phase, const SimConfig& cfg) {
 }
 
 std::string activity_path(const SimConfig& cfg, bool pert) {
+    if (cfg.model != Model::Kuramoto && cfg.model != Model::ALZ) {
+        return model_filename(cfg, pert, false,
+                              cfg.naming == OutputNaming::ModernControl);
+    }
     switch (cfg.naming) {
         case OutputNaming::LegacyParam:
             return cfg.path + "binarized_activity_" + cfg.legacyActivity + "_" +
@@ -105,6 +124,10 @@ std::string activity_path(const SimConfig& cfg, bool pert) {
 }
 
 std::string transposed_path(const SimConfig& cfg, bool pert) {
+    if (cfg.model != Model::Kuramoto && cfg.model != Model::ALZ) {
+        return model_filename(cfg, pert, true,
+                              cfg.naming == OutputNaming::ModernControl);
+    }
     switch (cfg.naming) {
         case OutputNaming::LegacyParam:
             return cfg.path + "transposed_binarized_activity_" + cfg.legacyInputName;
@@ -150,6 +173,7 @@ void solve_once(const SimConfig& cfg,
                 const std::vector<double>& starting,
                 bool pert) {
     const int N = cfg.N;
+    const int stateDim = state_dimension(cfg.model);
     const bool legacyGraph = cfg.naming == OutputNaming::LegacyGraph;
 
     const bool writeActivity =
@@ -191,8 +215,10 @@ void solve_once(const SimConfig& cfg,
                               std::vector<double>(static_cast<std::size_t>(N), 0.0));
     }
 
-    OdeParams params{&cfg, &neighbors, &isControl};
-    gsl_odeiv2_system system = {rhs, nullptr, static_cast<std::size_t>(N), &params};
+    OdeParams params{&cfg, &neighbors, &isControl, stateDim};
+    const std::size_t systemSize =
+        static_cast<std::size_t>(N) * static_cast<std::size_t>(stateDim);
+    gsl_odeiv2_system system = {rhs, nullptr, systemSize, &params};
     gsl_odeiv2_driver* driver = gsl_odeiv2_driver_alloc_y_new(
         &system, gsl_odeiv2_step_rkf45, cfg.hstart, cfg.absTol, cfg.relTol);
     if (driver == nullptr) {
@@ -217,13 +243,18 @@ void solve_once(const SimConfig& cfg,
         }
 
         for (int k = 0; k < N; ++k) {
+            const double* nodeState =
+                &y[static_cast<std::size_t>(k) *
+                   static_cast<std::size_t>(stateDim)];
             activity[static_cast<std::size_t>(k)] =
-                transform_activity(y[static_cast<std::size_t>(k)], cfg);
+                transform_activity(nodeState, cfg);
         }
 
         if (writePhase && phaseFile) {
             for (int k = 0; k < N; ++k) {
-                phaseFile << y[static_cast<std::size_t>(k)] << " ";
+                phaseFile << y[static_cast<std::size_t>(k) *
+                               static_cast<std::size_t>(stateDim)]
+                          << " ";
             }
             phaseFile << '\n';
         }
@@ -291,6 +322,11 @@ int run(SimConfig cfg) {
         std::cerr << "Error: N, T, deltaT must be positive and range nonzero\n";
         return 1;
     }
+    std::string modelError;
+    if (!validate_model_config(cfg, &modelError)) {
+        std::cerr << "Error: " << modelError << "\n";
+        return 1;
+    }
     const int timeSteps =
         static_cast<int>(static_cast<double>(cfg.T) / cfg.deltaT);
     if (timeSteps <= 0) {
@@ -299,6 +335,7 @@ int run(SimConfig cfg) {
     }
 
     const std::size_t n = static_cast<std::size_t>(cfg.N);
+    const int stateDim = state_dimension(cfg.model);
     if (cfg.Wk.empty()) {
         cfg.Wk.assign(n, cfg.W);
     }
@@ -306,10 +343,14 @@ int run(SimConfig cfg) {
         cfg.Gammak.assign(n, cfg.Gamma);
     }
     if (cfg.Kk.empty()) {
-        // The legacy generators alternate the sign of K with the node index.
         cfg.Kk.resize(n);
-        for (std::size_t i = 0; i < n; ++i) {
-            cfg.Kk[i] = (i % 2 == 0) ? cfg.K : -cfg.K;
+        if (uses_alternating_k(cfg.model)) {
+            // The legacy generators alternate the sign of K with the node index.
+            for (std::size_t i = 0; i < n; ++i) {
+                cfg.Kk[i] = (i % 2 == 0) ? cfg.K : -cfg.K;
+            }
+        } else {
+            cfg.Kk.assign(n, cfg.K);
         }
     }
     if (cfg.Wk.size() != n || cfg.Gammak.size() != n || cfg.Kk.size() != n) {
@@ -379,19 +420,27 @@ int run(SimConfig cfg) {
 
     if (cfg.initialState.empty()) {
         if (!cfg.icFile.empty()) {
-            if (!read_initial_conditions(cfg.icFile, cfg.N, cfg.initialState)) {
+            if (!read_initial_conditions(cfg.icFile, cfg.N, cfg.initialState,
+                                         stateDim)) {
                 return 1;
             }
         } else {
             seed_rng(cfg.seed);
-            random_phases(cfg.N, cfg.initialState);
+            if (cfg.model == Model::Kuramoto || cfg.model == Model::ALZ) {
+                random_phases(cfg.N, cfg.initialState);
+            } else {
+                random_model_state(cfg, cfg.initialState);
+            }
             if (cfg.writeInitialConditions) {
                 write_starting(cfg.initialState);
             }
         }
     }
-    if (cfg.initialState.size() != n) {
-        std::cerr << "Error: initial-state array must have length N\n";
+    const std::size_t expectedStateSize =
+        n * static_cast<std::size_t>(stateDim);
+    if (cfg.initialState.size() != expectedStateSize) {
+        std::cerr << "Error: initial-state array must have length N * "
+                  << stateDim << "\n";
         return 1;
     }
 
@@ -399,7 +448,11 @@ int run(SimConfig cfg) {
 
     if (cfg.perturbation) {
         std::vector<double> perturbed = cfg.initialState;
-        bit_flip(cfg.N / 2, cfg.activity, perturbed);
+        if (cfg.model == Model::Kuramoto || cfg.model == Model::ALZ) {
+            bit_flip(cfg.N / 2, cfg.activity, perturbed);
+        } else {
+            perturb_model_state(cfg, perturbed);
+        }
         solve_once(cfg, timeSteps, neighbors, isControl, perturbed, true);
     }
 

@@ -3,6 +3,7 @@
 #include "nco/filenames.hpp"
 #include "nco/initial_conditions.hpp"
 #include "nco/legacy.hpp"
+#include "nco/models.hpp"
 #include "nco/topology.hpp"
 
 #include <cmath>
@@ -166,6 +167,178 @@ void test_config_parsers() {
     ASSERT_TRUE(cm == nco::ControlMode::AbsorbantOthers);
 }
 
+void test_new_models() {
+    nco::Model model = nco::Model::Kuramoto;
+    ASSERT_TRUE(nco::parse_model("sk", model));
+    ASSERT_TRUE(model == nco::Model::SakaguchiKuramoto);
+    ASSERT_TRUE(nco::parse_model("winfree", model));
+    ASSERT_TRUE(model == nco::Model::Winfree);
+    ASSERT_TRUE(nco::parse_model("theta", model));
+    ASSERT_TRUE(model == nco::Model::ThetaNeuron);
+    ASSERT_TRUE(nco::parse_model("sl", model));
+    ASSERT_TRUE(model == nco::Model::StuartLandau);
+    ASSERT_TRUE(nco::parse_model("fhn", model));
+    ASSERT_TRUE(model == nco::Model::FitzHughNagumo);
+    ASSERT_TRUE(nco::parse_model("vdp", model));
+    ASSERT_TRUE(model == nco::Model::VanDerPol);
+    ASSERT_TRUE(nco::parse_model("rossler", model));
+    ASSERT_TRUE(model == nco::Model::Rossler);
+    ASSERT_TRUE(nco::parse_model("lorenz", model));
+    ASSERT_TRUE(model == nco::Model::Lorenz);
+
+    nco::Activity activity = nco::Activity::Phase;
+    ASSERT_TRUE(nco::parse_activity("amplitude", activity));
+    ASSERT_TRUE(activity == nco::Activity::Amplitude);
+    ASSERT_TRUE(nco::parse_activity("real", activity));
+    ASSERT_TRUE(activity == nco::Activity::Real);
+    ASSERT_TRUE(nco::parse_activity("imag", activity));
+    ASSERT_TRUE(activity == nco::Activity::Imag);
+    ASSERT_TRUE(nco::parse_activity("v", activity));
+    ASSERT_TRUE(activity == nco::Activity::V);
+    ASSERT_TRUE(nco::parse_activity("w", activity));
+    ASSERT_TRUE(activity == nco::Activity::Recovery);
+    ASSERT_TRUE(nco::parse_activity("x", activity));
+    ASSERT_TRUE(activity == nco::Activity::X);
+    ASSERT_TRUE(nco::parse_activity("y", activity));
+    ASSERT_TRUE(activity == nco::Activity::Y);
+    ASSERT_TRUE(nco::parse_activity("z", activity));
+    ASSERT_TRUE(activity == nco::Activity::Z);
+
+    ASSERT_EQ(nco::state_dimension(nco::Model::Kuramoto), 1);
+    ASSERT_EQ(nco::state_dimension(nco::Model::StuartLandau), 2);
+    ASSERT_EQ(nco::state_dimension(nco::Model::FitzHughNagumo), 2);
+    ASSERT_EQ(nco::state_dimension(nco::Model::Rossler), 3);
+    ASSERT_EQ(nco::state_dimension(nco::Model::Lorenz), 3);
+}
+
+double rhs_component(nco::SimConfig cfg, const std::vector<double>& state,
+                     int component) {
+    std::vector<std::vector<nco::Neighbor>> neighbors(
+        static_cast<std::size_t>(cfg.N));
+    std::vector<char> isControl(static_cast<std::size_t>(cfg.N), 0);
+    std::vector<double> derivative(state.size(), 0.0);
+    nco::model_rhs(cfg, neighbors, isControl, state.data(), derivative.data());
+    return derivative[static_cast<std::size_t>(component)];
+}
+
+void test_model_rhs() {
+    nco::SimConfig cfg;
+    cfg.N = 1;
+    cfg.W = 0.3;
+    cfg.K = 0.0;
+    cfg.Gamma = 0.0;
+    cfg.Wk = {cfg.W};
+    cfg.Gammak = {cfg.Gamma};
+    cfg.Kk = {cfg.K};
+
+    cfg.model = nco::Model::ThetaNeuron;
+    cfg.modelParams.thetaPulsePower = 2.0;
+    ASSERT_NEAR(rhs_component(cfg, {0.4}, 0),
+                1.0 - std::cos(0.4) +
+                    (1.0 + std::cos(0.4)) * cfg.W,
+                1e-12);
+
+    cfg.model = nco::Model::StuartLandau;
+    cfg.modelParams.stuartLandauMu = 0.7;
+    {
+        const double x = 0.2;
+        const double y = -0.3;
+        const double r2 = x * x + y * y;
+        ASSERT_NEAR(rhs_component(cfg, {x, y}, 0),
+                    0.7 * x - cfg.W * y - r2 * x, 1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {x, y}, 1),
+                    cfg.W * x + 0.7 * y - r2 * y, 1e-12);
+    }
+
+    cfg.model = nco::Model::FitzHughNagumo;
+    cfg.modelParams.fhnEpsilon = 0.08;
+    cfg.modelParams.fhnA = 0.7;
+    cfg.modelParams.fhnB = 0.8;
+    cfg.modelParams.fhnCurrent = 0.5;
+    {
+        const double v = 0.1;
+        const double w = -0.2;
+        ASSERT_NEAR(rhs_component(cfg, {v, w}, 0),
+                    v - v * v * v / 3.0 - w + 0.5, 1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {v, w}, 1),
+                    0.08 * (v + 0.7 - 0.8 * w), 1e-12);
+    }
+
+    cfg.model = nco::Model::VanDerPol;
+    cfg.modelParams.vdpMu = 1.5;
+    {
+        const double x = 0.4;
+        const double y = -0.1;
+        ASSERT_NEAR(rhs_component(cfg, {x, y}, 0), y, 1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {x, y}, 1),
+                    1.5 * (1.0 - x * x) * y - x, 1e-12);
+    }
+
+    cfg.model = nco::Model::Rossler;
+    cfg.modelParams.rosslerA = 0.2;
+    cfg.modelParams.rosslerB = 0.2;
+    cfg.modelParams.rosslerC = 5.7;
+    {
+        const double x = 0.1;
+        const double y = 0.2;
+        const double z = 0.3;
+        ASSERT_NEAR(rhs_component(cfg, {x, y, z}, 0), -y - z, 1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {x, y, z}, 1), x + 0.2 * y, 1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {x, y, z}, 2),
+                    0.2 + z * (x - 5.7), 1e-12);
+    }
+
+    cfg.model = nco::Model::Lorenz;
+    cfg.modelParams.lorenzSigma = 10.0;
+    cfg.modelParams.lorenzRho = 28.0;
+    cfg.modelParams.lorenzBeta = 8.0 / 3.0;
+    {
+        const double x = 0.1;
+        const double y = 0.2;
+        const double z = 0.3;
+        ASSERT_NEAR(rhs_component(cfg, {x, y, z}, 0), 10.0 * (y - x),
+                    1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {x, y, z}, 1),
+                    x * (28.0 - z) - y, 1e-12);
+        ASSERT_NEAR(rhs_component(cfg, {x, y, z}, 2),
+                    x * y - (8.0 / 3.0) * z, 1e-12);
+    }
+}
+
+void test_new_model_filename() {
+    nco::SimConfig cfg;
+    cfg.model = nco::Model::Rossler;
+    cfg.N = 4;
+    cfg.T = 1;
+    cfg.deltaT = 0.05;
+    cfg.range = 1;
+    cfg.activity = nco::Activity::X;
+    cfg.path = "./";
+    ASSERT_EQ(nco::model_filename(cfg, false, false, false),
+              "./x_model=rossler_N=4_T=1_deltaT=0.050000_range=1_a=0.200000_b=0.200000_c=5.700000.dat");
+
+    cfg.model = nco::Model::FitzHughNagumo;
+    cfg.activity = nco::Activity::V;
+    ASSERT_EQ(nco::model_filename(cfg, true, true, false),
+              "./transposed_pert_v_model=fitzhugh-nagumo_N=4_T=1_deltaT=0.050000_range=1_epsilon=0.080000_a=0.700000_b=0.800000_I=0.500000.dat");
+}
+
+void test_model_validation() {
+    nco::SimConfig cfg;
+    cfg.model = nco::Model::Lorenz;
+    cfg.activity = nco::Activity::X;
+    std::string error;
+    ASSERT_TRUE(nco::validate_model_config(cfg, &error));
+
+    cfg.activity = nco::Activity::Phase;
+    ASSERT_TRUE(!nco::validate_model_config(cfg, &error));
+
+    cfg.model = nco::Model::FitzHughNagumo;
+    cfg.activity = nco::Activity::V;
+    cfg.Gamma = 1.0;
+    ASSERT_TRUE(!nco::validate_model_config(cfg, &error));
+}
+
 int main() {
     test_comparative();
     test_order_parameter();
@@ -173,6 +346,10 @@ int main() {
     test_ring_neighbors();
     test_bit_flip();
     test_config_parsers();
+    test_new_models();
+    test_model_rhs();
+    test_new_model_filename();
+    test_model_validation();
 
     if (failed_assertions == 0) {
         std::cout << "All unit tests passed!\n";

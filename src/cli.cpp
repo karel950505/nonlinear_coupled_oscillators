@@ -2,6 +2,7 @@
 
 #include "nco/config.hpp"
 #include "nco/legacy.hpp"
+#include "nco/models.hpp"
 #include "nco/solver.hpp"
 
 #include <getopt.h>
@@ -9,6 +10,8 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace nco {
 namespace {
@@ -16,14 +19,23 @@ namespace {
 void print_usage(std::ostream& out) {
     out << "Usage: nco [OPTIONS]\n"
            "\n"
-           "Unified simulator for nonlinear coupled oscillator dynamics (Adler-Kuramoto\n"
-           "and Adler-Alonso-Zanette models) on ring and arbitrary graph topologies.\n"
+           "Unified simulator for classical coupled oscillator models on ring and\n"
+           "arbitrary graph topologies.\n"
            "\n"
            "MODELS AND TOPOLOGY:\n"
-           "  -M, --model <kuramoto|alz>\n"
-           "        Coupling nonlinearity equation (default: kuramoto):\n"
-           "          kuramoto : d(theta_k)/dt = W_k + Gamma_k*cos(theta_k) + K_k*sum_l A_kl*sin(theta_l - theta_k)\n"
-           "          alz      : d(theta_k)/dt = W_k + Gamma_k*cos(theta_k) + K_k*sum_l A_kl*cos(theta_l)\n"
+           "  -M, --model <name>\n"
+           "        Oscillator model (default: kuramoto):\n"
+           "          kuramoto          : Adler-Kuramoto phase model\n"
+           "          alz               : Adler-Alonso-Zanette phase model\n"
+           "          sakaguchi-kuramoto: Kuramoto with phase lag alpha\n"
+           "          winfree           : Winfree pulse-coupled phase model\n"
+           "          theta-neuron      : Ermentrout-Kopell theta neuron\n"
+           "          stuart-landau     : complex amplitude oscillator (2D)\n"
+           "          fitzhugh-nagumo   : excitable neuron model (2D)\n"
+           "          van-der-pol       : relaxation oscillator (2D)\n"
+           "          rossler           : chaotic oscillator (3D)\n"
+           "          lorenz            : chaotic oscillator (3D)\n"
+           "        Aliases: ck, alonso, sk, theta, qif, sl, fhn, vdp.\n"
            "  -Z, --topology <ring|graph>\n"
            "        Interaction network topology (default: ring):\n"
            "          ring  : 1D periodic ring with distance range -r <= offset <= r (requires -r)\n"
@@ -41,11 +53,11 @@ void print_usage(std::ostream& out) {
            "  -r, --range <int>\n"
            "        Coupling range on ring topology (must be non-zero).\n"
            "  -w, --W <double>\n"
-           "        Natural frequency parameter W (uniform for all oscillators).\n"
+           "        Natural frequency / drive W (uniform). For theta-neuron this is eta.\n"
            "  -g, --gamma <double>\n"
-           "        Self-feedback parameter Gamma (uniform for all oscillators).\n"
+           "        Self-feedback Gamma; only Kuramoto/ALZ/Sakaguchi-Kuramoto use it.\n"
            "  -k, --K <double>\n"
-           "        Coupling strength K. Sign alternates per node: K_k = (-1)^k * K.\n"
+           "        Coupling strength K. Kuramoto/ALZ alternate sign; new models do not.\n"
            "      --param-file <FILE>\n"
            "        Load heterogeneous parameters from legacy file (N, T, deltaT, range,\n"
            "        followed by W[N], Gamma[N], K[N], and initial phases theta_0[N]).\n"
@@ -55,11 +67,12 @@ void print_usage(std::ostream& out) {
            "OBSERVABLES AND OUTPUT FORMATTING:\n"
            "  -p, --path <PATH>\n"
            "        Directory for output data files (default: current directory \"./\").\n"
-           "  -a, --activity <phase|sin|cos>\n"
-           "        Activity transform observable computed at each timestep (default: phase):\n"
-           "          phase : raw oscillator angle theta_k\n"
-           "          sin   : sin(theta_k)\n"
-           "          cos   : cos(theta_k)\n"
+           "  -a, --activity <name>  (alias: --observable)\n"
+           "        Output observable computed at each timestep. Default depends on model:\n"
+           "          phase/sin/cos for phase models and Stuart-Landau\n"
+           "          amplitude/real/imag for Stuart-Landau\n"
+           "          v/w for FitzHugh-Nagumo\n"
+           "          x/y for Van der Pol; x/y/z for Rossler and Lorenz\n"
            "  -b, --binarize <True|False>\n"
            "        Binarize activity by comparing against spatial mean <A>:\n"
            "        outputs 1 if A_k >= <A> (within 1e-6), else 0 (default: False).\n"
@@ -93,12 +106,27 @@ void print_usage(std::ostream& out) {
            "\n"
            "INITIAL CONDITIONS AND SEEDING:\n"
            "  -i, --ic-source <random|file>\n"
-           "        Source for initial phase angles in [0, 2*pi) (default: random).\n"
+           "        Source for initial state (default: random).\n"
            "  -f, --ic-file <FILE>\n"
-           "        File containing N initial phases (required if --ic-source is file).\n"
-           "      --seed <uint64>\n"
+           "        File with N * stateDimension values, node-major (required for -i file).\n"
+           "  -S, --seed <uint64>\n"
            "        Random number generator seed for deterministic, reproducible simulations.\n"
            "        A value of 0 seeds from system time (default: 0).\n"
+           "\n"
+           "MODEL-SPECIFIC PARAMETERS:\n"
+           "      --phase-lag <alpha>          Sakaguchi-Kuramoto phase lag (default: 0)\n"
+           "      --theta-eta <eta>            Theta-neuron excitability (default: 0)\n"
+           "      --theta-pulse-power <n>      Theta-neuron pulse power, integer 1..20 (default: 2)\n"
+           "      --mu <mu>                    Stuart-Landau bifurcation parameter (default: 1)\n"
+           "      --fhn-epsilon <eps>          FitzHugh-Nagumo time-scale (default: 0.08)\n"
+           "      --fhn-a <a> --fhn-b <b>      FitzHugh-Nagumo parameters (defaults: 0.7, 0.8)\n"
+           "      --fhn-current <I>            FitzHugh-Nagumo input current (default: 0.5)\n"
+           "      --vdp-mu <mu>                Van der Pol damping (default: 1)\n"
+           "      --rossler-a <a> --rossler-b <b> --rossler-c <c>\n"
+           "                                   Rossler parameters (defaults: 0.2, 0.2, 5.7)\n"
+           "      --lorenz-sigma <s> --lorenz-rho <r> --lorenz-beta <b>\n"
+           "                                   Lorenz parameters (defaults: 10, 28, 8/3)\n"
+           "      --model-param <key=value>    Generic model-parameter override\n"
            "\n"
            "INFORMATIONAL:\n"
            "  -h, --help\n"
@@ -134,6 +162,85 @@ bool parse_bool_arg(const char* text, bool& value) {
     return parse_bool(text != nullptr ? text : "", value);
 }
 
+bool apply_model_override(SimConfig& cfg, const std::string& key, double value,
+                          std::string& error) {
+    ModelParameters& p = cfg.modelParams;
+    if (key == "alpha" && cfg.model == Model::SakaguchiKuramoto) {
+        p.phaseLag = value;
+        return true;
+    }
+    if ((key == "pulse" || key == "pulse-power") &&
+        cfg.model == Model::ThetaNeuron) {
+        p.thetaPulsePower = value;
+        return true;
+    }
+    if (key == "mu" && cfg.model == Model::StuartLandau) {
+        p.stuartLandauMu = value;
+        return true;
+    }
+    if (key == "epsilon" && cfg.model == Model::FitzHughNagumo) {
+        p.fhnEpsilon = value;
+        return true;
+    }
+    if (key == "a" && cfg.model == Model::FitzHughNagumo) {
+        p.fhnA = value;
+        return true;
+    }
+    if (key == "b" && cfg.model == Model::FitzHughNagumo) {
+        p.fhnB = value;
+        return true;
+    }
+    if ((key == "I" || key == "current") &&
+        cfg.model == Model::FitzHughNagumo) {
+        p.fhnCurrent = value;
+        return true;
+    }
+    if (key == "mu" && cfg.model == Model::VanDerPol) {
+        p.vdpMu = value;
+        return true;
+    }
+    if (key == "a" && cfg.model == Model::Rossler) {
+        p.rosslerA = value;
+        return true;
+    }
+    if (key == "b" && cfg.model == Model::Rossler) {
+        p.rosslerB = value;
+        return true;
+    }
+    if (key == "c" && cfg.model == Model::Rossler) {
+        p.rosslerC = value;
+        return true;
+    }
+    if (key == "sigma" && cfg.model == Model::Lorenz) {
+        p.lorenzSigma = value;
+        return true;
+    }
+    if (key == "rho" && cfg.model == Model::Lorenz) {
+        p.lorenzRho = value;
+        return true;
+    }
+    if (key == "beta" && cfg.model == Model::Lorenz) {
+        p.lorenzBeta = value;
+        return true;
+    }
+    error = "model parameter '" + key + "' is not valid for model '" +
+            to_string(cfg.model) + "'";
+    return false;
+}
+
+bool parse_model_override(const std::string& text, std::string& key,
+                          double& value) {
+    const std::size_t separator = text.find('=');
+    if (separator == std::string::npos || separator == 0) {
+        return false;
+    }
+    key = text.substr(0, separator);
+    const std::string number = text.substr(separator + 1);
+    char* end = nullptr;
+    value = std::strtod(number.c_str(), &end);
+    return end != nullptr && *end == '\0';
+}
+
 }  // namespace
 
 int run_unified_cli(int argc, char** argv) {
@@ -145,7 +252,23 @@ int run_unified_cli(int argc, char** argv) {
     enum {
         OPT_PARAM_FILE = 1000,
         OPT_SEED,
-        OPT_TOL
+        OPT_TOL,
+        OPT_PHASE_LAG,
+        OPT_THETA_ETA,
+        OPT_THETA_PULSE,
+        OPT_SL_MU,
+        OPT_FHN_EPSILON,
+        OPT_FHN_A,
+        OPT_FHN_B,
+        OPT_FHN_CURRENT,
+        OPT_VDP_MU,
+        OPT_ROSSLER_A,
+        OPT_ROSSLER_B,
+        OPT_ROSSLER_C,
+        OPT_LORENZ_SIGMA,
+        OPT_LORENZ_RHO,
+        OPT_LORENZ_BETA,
+        OPT_MODEL_PARAM
     };
 
     static option longOptions[] = {
@@ -176,6 +299,23 @@ int run_unified_cli(int argc, char** argv) {
         {"parameter-file", required_argument, nullptr, OPT_PARAM_FILE},
         {"seed", required_argument, nullptr, OPT_SEED},
         {"tol", required_argument, nullptr, OPT_TOL},
+        {"observable", required_argument, nullptr, 'a'},
+        {"phase-lag", required_argument, nullptr, OPT_PHASE_LAG},
+        {"theta-eta", required_argument, nullptr, OPT_THETA_ETA},
+        {"theta-pulse-power", required_argument, nullptr, OPT_THETA_PULSE},
+        {"mu", required_argument, nullptr, OPT_SL_MU},
+        {"fhn-epsilon", required_argument, nullptr, OPT_FHN_EPSILON},
+        {"fhn-a", required_argument, nullptr, OPT_FHN_A},
+        {"fhn-b", required_argument, nullptr, OPT_FHN_B},
+        {"fhn-current", required_argument, nullptr, OPT_FHN_CURRENT},
+        {"vdp-mu", required_argument, nullptr, OPT_VDP_MU},
+        {"rossler-a", required_argument, nullptr, OPT_ROSSLER_A},
+        {"rossler-b", required_argument, nullptr, OPT_ROSSLER_B},
+        {"rossler-c", required_argument, nullptr, OPT_ROSSLER_C},
+        {"lorenz-sigma", required_argument, nullptr, OPT_LORENZ_SIGMA},
+        {"lorenz-rho", required_argument, nullptr, OPT_LORENZ_RHO},
+        {"lorenz-beta", required_argument, nullptr, OPT_LORENZ_BETA},
+        {"model-param", required_argument, nullptr, OPT_MODEL_PARAM},
         {"help", no_argument, nullptr, 'h'},
         {"version", no_argument, nullptr, 'V'},
         {nullptr, 0, nullptr, 0}};
@@ -184,7 +324,7 @@ int run_unified_cli(int argc, char** argv) {
     std::string model = "kuramoto";
     std::string topology = "ring";
     std::string controlMode = "none";
-    std::string activity = "phase";
+    std::string activity;
     std::string perturb = "False";
     std::string transposed = "False";
     std::string binarize = "False";
@@ -194,11 +334,12 @@ int run_unified_cli(int argc, char** argv) {
     std::string cuSource = "random";
     std::string cuFile;
     std::string paramFile;
+    std::vector<std::pair<std::string, double>> modelOverrides;
 
     int optionIndex = 0;
     int current = 0;
     while ((current = getopt_long(argc, argv,
-                                  "M:Z:A:m:N:T:d:r:w:g:k:p:a:s:t:x:b:c:e:i:f:u:v:hV",
+                                  "M:Z:A:m:N:T:d:r:w:g:k:p:a:s:t:x:b:c:e:i:f:u:v:S:hV",
                                   longOptions, &optionIndex)) != -1) {
         switch (current) {
             case 'M':
@@ -274,11 +415,69 @@ int run_unified_cli(int argc, char** argv) {
                 paramFile = optarg;
                 break;
             case OPT_SEED:
+            case 'S':
                 cfg.seed = static_cast<std::uint64_t>(std::strtoull(optarg, nullptr, 10));
                 break;
             case OPT_TOL:
                 cfg.absTol = std::atof(optarg);
                 break;
+            case OPT_PHASE_LAG:
+                cfg.modelParams.phaseLag = std::atof(optarg);
+                break;
+            case OPT_THETA_ETA:
+                cfg.W = std::atof(optarg);
+                break;
+            case OPT_THETA_PULSE:
+                cfg.modelParams.thetaPulsePower = std::atof(optarg);
+                break;
+            case OPT_SL_MU:
+                cfg.modelParams.stuartLandauMu = std::atof(optarg);
+                break;
+            case OPT_FHN_EPSILON:
+                cfg.modelParams.fhnEpsilon = std::atof(optarg);
+                break;
+            case OPT_FHN_A:
+                cfg.modelParams.fhnA = std::atof(optarg);
+                break;
+            case OPT_FHN_B:
+                cfg.modelParams.fhnB = std::atof(optarg);
+                break;
+            case OPT_FHN_CURRENT:
+                cfg.modelParams.fhnCurrent = std::atof(optarg);
+                break;
+            case OPT_VDP_MU:
+                cfg.modelParams.vdpMu = std::atof(optarg);
+                break;
+            case OPT_ROSSLER_A:
+                cfg.modelParams.rosslerA = std::atof(optarg);
+                break;
+            case OPT_ROSSLER_B:
+                cfg.modelParams.rosslerB = std::atof(optarg);
+                break;
+            case OPT_ROSSLER_C:
+                cfg.modelParams.rosslerC = std::atof(optarg);
+                break;
+            case OPT_LORENZ_SIGMA:
+                cfg.modelParams.lorenzSigma = std::atof(optarg);
+                break;
+            case OPT_LORENZ_RHO:
+                cfg.modelParams.lorenzRho = std::atof(optarg);
+                break;
+            case OPT_LORENZ_BETA:
+                cfg.modelParams.lorenzBeta = std::atof(optarg);
+                break;
+            case OPT_MODEL_PARAM: {
+                std::string key;
+                double value = 0.0;
+                if (!parse_model_override(optarg, key, value)) {
+                    std::cerr << "Error: invalid --model-param (expected "
+                                 "key=value): "
+                              << optarg << "\n";
+                    return 1;
+                }
+                modelOverrides.emplace_back(key, value);
+                break;
+            }
             case 'h':
                 print_usage(std::cout);
                 return 0;
@@ -294,6 +493,16 @@ int run_unified_cli(int argc, char** argv) {
     if (!parse_model(model, cfg.model)) {
         std::cerr << "Error: invalid model: " << model << "\n";
         return 1;
+    }
+    if (activity.empty()) {
+        activity = default_observable_name(cfg.model);
+    }
+    for (const auto& override : modelOverrides) {
+        std::string error;
+        if (!apply_model_override(cfg, override.first, override.second, error)) {
+            std::cerr << "Error: " << error << "\n";
+            return 1;
+        }
     }
     if (topology == "ring") {
         cfg.topology = Topology::Ring;
