@@ -9,9 +9,11 @@
 #include <gsl/gsl_errno.h>
 #include <gsl/gsl_odeiv2.h>
 
+#include <climits>
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -166,7 +168,7 @@ void write_activity_row(std::ofstream& output,
     output << '\n';
 }
 
-void solve_once(const SimConfig& cfg,
+bool solve_once(const SimConfig& cfg,
                 int timeSteps,
                 const std::vector<std::vector<Neighbor>>& neighbors,
                 const std::vector<char>& isControl,
@@ -192,6 +194,7 @@ void solve_once(const SimConfig& cfg,
         activityFile.open(path);
         if (!activityFile) {
             std::cerr << "Error: cannot open output file: " << path << "\n";
+            return false;
         }
     }
     if (writeTransposed) {
@@ -199,6 +202,7 @@ void solve_once(const SimConfig& cfg,
         transposedFile.open(path);
         if (!transposedFile) {
             std::cerr << "Error: cannot open output file: " << path << "\n";
+            return false;
         }
     }
     if (writePhase) {
@@ -206,24 +210,35 @@ void solve_once(const SimConfig& cfg,
         phaseFile.open(path);
         if (!phaseFile) {
             std::cerr << "Error: cannot open output file: " << path << "\n";
+            return false;
         }
     }
 
-    std::vector<std::vector<double>> transposedData;
+    std::vector<double> transposedData;
     if (writeTransposed) {
-        transposedData.assign(static_cast<std::size_t>(timeSteps) + 1,
-                              std::vector<double>(static_cast<std::size_t>(N), 0.0));
+        transposedData.assign((static_cast<std::size_t>(timeSteps) + 1) *
+                                  static_cast<std::size_t>(N),
+                              0.0);
     }
 
     OdeParams params{&cfg, &neighbors, &isControl, stateDim};
     const std::size_t systemSize =
         static_cast<std::size_t>(N) * static_cast<std::size_t>(stateDim);
     gsl_odeiv2_system system = {rhs, nullptr, systemSize, &params};
-    gsl_odeiv2_driver* driver = gsl_odeiv2_driver_alloc_y_new(
-        &system, gsl_odeiv2_step_rkf45, cfg.hstart, cfg.absTol, cfg.relTol);
-    if (driver == nullptr) {
+
+    struct DriverDeleter {
+        void operator()(gsl_odeiv2_driver* d) const {
+            if (d != nullptr) {
+                gsl_odeiv2_driver_free(d);
+            }
+        }
+    };
+    std::unique_ptr<gsl_odeiv2_driver, DriverDeleter> driver(
+        gsl_odeiv2_driver_alloc_y_new(
+            &system, gsl_odeiv2_step_rkf45, cfg.hstart, cfg.absTol, cfg.relTol));
+    if (!driver) {
         std::cerr << "Error: cannot allocate GSL integrator\n";
-        return;
+        return false;
     }
 
     std::vector<double> y = starting;
@@ -235,11 +250,11 @@ void solve_once(const SimConfig& cfg,
     for (int i = 0; i <= timeSteps; ++i) {
         const double xi = x0 + static_cast<double>(i) * (xf - x0) /
                                    static_cast<double>(timeSteps);
-        const int status = gsl_odeiv2_driver_apply(driver, &x, xi, y.data());
+        const int status = gsl_odeiv2_driver_apply(driver.get(), &x, xi, y.data());
         if (status != GSL_SUCCESS) {
             std::cerr << "Error: GSL integration failed with status " << status
                       << "\n";
-            break;
+            return false;
         }
 
         for (int k = 0; k < N; ++k) {
@@ -285,14 +300,13 @@ void solve_once(const SimConfig& cfg,
 
         if (writeTransposed) {
             for (int k = 0; k < N; ++k) {
-                transposedData[static_cast<std::size_t>(i)]
-                              [static_cast<std::size_t>(k)] =
+                transposedData[static_cast<std::size_t>(i) *
+                                   static_cast<std::size_t>(N) +
+                               static_cast<std::size_t>(k)] =
                     activity[static_cast<std::size_t>(k)];
             }
         }
     }
-
-    gsl_odeiv2_driver_free(driver);
 
     if (writeTransposed && transposedFile) {
         const int start = cfg.transient + (cfg.transient != 0 ? 1 : 0);
@@ -302,8 +316,9 @@ void solve_once(const SimConfig& cfg,
             }
             for (int i = start; i <= timeSteps; ++i) {
                 const double value =
-                    transposedData[static_cast<std::size_t>(i)]
-                                  [static_cast<std::size_t>(k)];
+                    transposedData[static_cast<std::size_t>(i) *
+                                       static_cast<std::size_t>(N) +
+                                   static_cast<std::size_t>(k)];
                 if (cfg.binarize) {
                     transposedFile << value;
                 } else {
@@ -313,6 +328,7 @@ void solve_once(const SimConfig& cfg,
             transposedFile << '\n';
         }
     }
+    return true;
 }
 
 }  // namespace
@@ -327,12 +343,12 @@ int run(SimConfig cfg) {
         std::cerr << "Error: " << modelError << "\n";
         return 1;
     }
-    const int timeSteps =
-        static_cast<int>(static_cast<double>(cfg.T) / cfg.deltaT);
-    if (timeSteps <= 0) {
-        std::cerr << "Error: T/deltaT must be positive\n";
+    const double rawSteps = static_cast<double>(cfg.T) / cfg.deltaT;
+    if (rawSteps <= 0.0 || rawSteps > static_cast<double>(INT_MAX - 1)) {
+        std::cerr << "Error: T/deltaT must be positive and within valid integer range\n";
         return 1;
     }
+    const int timeSteps = static_cast<int>(rawSteps);
 
     const std::size_t n = static_cast<std::size_t>(cfg.N);
     const int stateDim = state_dimension(cfg.model);
@@ -444,7 +460,9 @@ int run(SimConfig cfg) {
         return 1;
     }
 
-    solve_once(cfg, timeSteps, neighbors, isControl, cfg.initialState, false);
+    if (!solve_once(cfg, timeSteps, neighbors, isControl, cfg.initialState, false)) {
+        return 1;
+    }
 
     if (cfg.perturbation) {
         std::vector<double> perturbed = cfg.initialState;
@@ -453,7 +471,9 @@ int run(SimConfig cfg) {
         } else {
             perturb_model_state(cfg, perturbed);
         }
-        solve_once(cfg, timeSteps, neighbors, isControl, perturbed, true);
+        if (!solve_once(cfg, timeSteps, neighbors, isControl, perturbed, true)) {
+            return 1;
+        }
     }
 
     return 0;

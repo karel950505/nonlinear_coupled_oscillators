@@ -42,6 +42,7 @@ This library replaces and unifies the legacy master's thesis research code (`ori
 7. [Downstream Analysis Workflows](#downstream-analysis-workflows)
 8. [Code Structure & Dependencies](#code-structure--dependencies)
 9. [Flag & Case Reference](#flag--case-reference)
+10. [Citation & License](#citation--license)
 
 ---
 
@@ -1003,4 +1004,29 @@ Need reproducible runs?
 ```
 
 ---
+
+## 10. Citation & License
+
+### Citation
+
+If you use `nco` in scientific research, please cite this repository and the associated works:
+
+```bibtex
+@software{garcia2026nco,
+  author       = {Karel García-Gutiérrez},
+  title        = {{Nonlinear Coupled Oscillators (nco): High-performance C++17 simulation engine}},
+  year         = {2026},
+  version      = {1.0.0},
+  url          = {https://github.com/karel950505/nonlinear_coupled_oscillators}
+}
+```
+
+Metadata is also provided in [`CITATION.cff`](CITATION.cff) format for GitHub and Zenodo integration.
+
+### License
+
+This project is licensed under the **GNU General Public License v3.0 or later** ([GPL-3.0-or-later](LICENSE)).
+
+The GNU Scientific Library (GSL), which `nco` links against for ODE integration, is licensed under GPL-3.0; consequently, any distributed binaries of `nco` inherit the requirements of the GPL-3.0 license.
+
 

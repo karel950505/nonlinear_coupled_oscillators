@@ -7,7 +7,9 @@
 #include "nco/topology.hpp"
 
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -339,6 +341,104 @@ void test_model_validation() {
     ASSERT_TRUE(!nco::validate_model_config(cfg, &error));
 }
 
+void test_adjacency_security() {
+    // Row too long: extra columns beyond N
+    {
+        std::ofstream out("adj_too_long.dat");
+        out << "01001\n";
+        out << "101001\n";  // 6 chars > N=5
+        out << "01010\n";
+        out << "00101\n";
+        out << "10010\n";
+        out.close();
+
+        bool threw = false;
+        try {
+            nco::read_adjacency("adj_too_long.dat", 5);
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        ASSERT_TRUE(threw);
+        std::remove("adj_too_long.dat");
+    }
+
+    // Row too short: missing column
+    {
+        std::ofstream out("adj_too_short.dat");
+        out << "01001\n";
+        out << "1010\n";   // 4 chars < N=5
+        out << "01010\n";
+        out << "00101\n";
+        out << "10010\n";
+        out.close();
+
+        bool threw = false;
+        try {
+            nco::read_adjacency("adj_too_short.dat", 5);
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        ASSERT_TRUE(threw);
+        std::remove("adj_too_short.dat");
+    }
+
+    // Invalid character in adjacency
+    {
+        std::ofstream out("adj_invalid.dat");
+        out << "01001\n";
+        out << "10X00\n";  // 'X' invalid
+        out << "01010\n";
+        out << "00101\n";
+        out << "10010\n";
+        out.close();
+
+        bool threw = false;
+        try {
+            nco::read_adjacency("adj_invalid.dat", 5);
+        } catch (const std::runtime_error&) {
+            threw = true;
+        }
+        ASSERT_TRUE(threw);
+        std::remove("adj_invalid.dat");
+    }
+}
+
+void test_path_normalization() {
+    // Empty path defaults to "./"
+    nco::SimConfig cfg_empty;
+    ASSERT_EQ(nco::modern_filename(cfg_empty, false, false, false),
+              "./activity_phase_W=0.000000_Gamma=0.000000_K=0.000000_N=0_T=0_deltaT=0.000000_range=0.dat");
+
+    // Path without trailing slash gets one added
+    nco::SimConfig cfg_noslash;
+    cfg_noslash.path = "output";
+    ASSERT_EQ(nco::modern_filename(cfg_noslash, false, false, false),
+              "output/activity_phase_W=0.000000_Gamma=0.000000_K=0.000000_N=0_T=0_deltaT=0.000000_range=0.dat");
+
+    // Path with trailing slash stays consistent
+    nco::SimConfig cfg_slash;
+    cfg_slash.path = "output/";
+    ASSERT_EQ(nco::modern_filename(cfg_slash, false, false, false),
+              "output/activity_phase_W=0.000000_Gamma=0.000000_K=0.000000_N=0_T=0_deltaT=0.000000_range=0.dat");
+}
+
+void test_mean_phase_edge_cases() {
+    // Null pointer returns 0
+    ASSERT_EQ(nco::mean_phase(nullptr, 5), 0.0);
+
+    // N <= 0 returns 0
+    ASSERT_EQ(nco::mean_phase(nullptr, 0), 0.0);
+    ASSERT_EQ(nco::mean_phase(nullptr, -1), 0.0);
+
+    // Single value returns normalized angle
+    double single[] = {0.0};
+    ASSERT_NEAR(nco::mean_phase(single, 1), 0.0, 1e-12);
+
+    // All zeros returns 0
+    double zeros[] = {0.0, 0.0, 0.0};
+    ASSERT_NEAR(nco::mean_phase(zeros, 3), 0.0, 1e-12);
+}
+
 int main() {
     test_comparative();
     test_order_parameter();
@@ -350,6 +450,9 @@ int main() {
     test_model_rhs();
     test_new_model_filename();
     test_model_validation();
+    test_adjacency_security();
+    test_path_normalization();
+    test_mean_phase_edge_cases();
 
     if (failed_assertions == 0) {
         std::cout << "All unit tests passed!\n";

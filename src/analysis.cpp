@@ -21,6 +21,9 @@ int comparative(double value, double pattern, double error) {
 }
 
 double order_parameter(const double* values, int N) {
+    if (N <= 0 || values == nullptr) {
+        return 0.0;
+    }
     double sum_sin = 0.0;
     double sum_cos = 0.0;
     for (int i = 0; i < N; ++i) {
@@ -32,22 +35,21 @@ double order_parameter(const double* values, int N) {
 }
 
 double mean_phase(const double* values, int N) {
+    if (N <= 0 || values == nullptr) {
+        return 0.0;
+    }
     double sum_sin = 0.0;
     double sum_cos = 0.0;
     for (int i = 0; i < N; ++i) {
         sum_cos += std::cos(values[i]);
         sum_sin += std::sin(values[i]);
     }
-    if (sum_cos == 0.0) {
-        return sum_sin >= 0.0 ? kPi / 2.0 : 3.0 * kPi / 2.0;
+    if (sum_cos == 0.0 && sum_sin == 0.0) {
+        return 0.0;
     }
-    double angle = std::atan(sum_sin / sum_cos);
-    if (sum_cos > 0.0) {
-        if (sum_sin < 0.0) {
-            angle += 2.0 * kPi;
-        }
-    } else {
-        angle += kPi;
+    double angle = std::atan2(sum_sin, sum_cos);
+    if (angle < 0.0) {
+        angle += 2.0 * kPi;
     }
     return angle;
 }

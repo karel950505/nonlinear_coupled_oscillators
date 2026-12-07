@@ -5,12 +5,42 @@
 
 #include <unistd.h>
 
+#include <cerrno>
+#include <climits>
 #include <cstdlib>
 #include <iostream>
 #include <string>
 
 namespace nco {
 namespace wrappers {
+
+inline bool parse_int_arg(const char* str, int& value) {
+    if (str == nullptr || *str == '\0') {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const long val = std::strtol(str, &end, 10);
+    if (errno != 0 || end == str || *end != '\0' || val < INT_MIN || val > INT_MAX) {
+        return false;
+    }
+    value = static_cast<int>(val);
+    return true;
+}
+
+inline bool parse_double_arg(const char* str, double& value) {
+    if (str == nullptr || *str == '\0') {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const double val = std::strtod(str, &end);
+    if (errno != 0 || end == str || *end != '\0') {
+        return false;
+    }
+    value = val;
+    return true;
+}
 
 inline int run_legacy_cli(int argc, char** argv, bool alz, bool graph,
                           bool control, bool cumulative,
@@ -35,25 +65,46 @@ inline int run_legacy_cli(int argc, char** argv, bool alz, bool graph,
            -1) {
         switch (current) {
             case 'N':
-                N = std::atoi(optarg);
+                if (!parse_int_arg(optarg, N)) {
+                    std::cerr << "Error: invalid integer for -N: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'T':
-                T = std::atoi(optarg);
+                if (!parse_int_arg(optarg, T)) {
+                    std::cerr << "Error: invalid integer for -T: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'd':
-                deltaT = std::atof(optarg);
+                if (!parse_double_arg(optarg, deltaT)) {
+                    std::cerr << "Error: invalid double for -d: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'r':
-                range = std::atoi(optarg);
+                if (!parse_int_arg(optarg, range)) {
+                    std::cerr << "Error: invalid integer for -r: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'w':
-                W = std::atof(optarg);
+                if (!parse_double_arg(optarg, W)) {
+                    std::cerr << "Error: invalid double for -w: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'g':
-                Gamma = std::atof(optarg);
+                if (!parse_double_arg(optarg, Gamma)) {
+                    std::cerr << "Error: invalid double for -g: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'k':
-                K = std::atof(optarg);
+                if (!parse_double_arg(optarg, K)) {
+                    std::cerr << "Error: invalid double for -k: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'p':
                 path = optarg;
@@ -68,7 +119,10 @@ inline int run_legacy_cli(int argc, char** argv, bool alz, bool graph,
                 transposed = optarg;
                 break;
             case 'x':
-                transient = std::atoi(optarg);
+                if (!parse_int_arg(optarg, transient)) {
+                    std::cerr << "Error: invalid integer for -x: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'b':
                 binarize = optarg;
@@ -77,7 +131,10 @@ inline int run_legacy_cli(int argc, char** argv, bool alz, bool graph,
                 adjFile = optarg;
                 break;
             case 'c':
-                controlCount = std::atoi(optarg);
+                if (!parse_int_arg(optarg, controlCount)) {
+                    std::cerr << "Error: invalid integer for -c: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'm':
                 controlModel = optarg;
@@ -109,7 +166,7 @@ inline int run_legacy_cli(int argc, char** argv, bool alz, bool graph,
         }
     }
 
-    if (N == 0 || T == 0 || deltaT == 0.0 || range == 0 ||
+    if (N <= 0 || T <= 0 || deltaT <= 0.0 || range == 0 ||
         (graph && adjFile.empty())) {
         std::cerr << usage;
         return 1;

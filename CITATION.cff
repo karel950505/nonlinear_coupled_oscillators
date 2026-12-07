@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this software in academic research, please cite it using the following metadata."
+title: "Nonlinear Coupled Oscillators (nco)"
+version: 1.0.0
+date-released: 2026-12-07
+license: GPL-3.0-or-later
+repository-code: "https://github.com/karel950505/nonlinear_coupled_oscillators"
+abstract: >-
+  A modernized, high-performance, and mathematically verified C++17 simulation
+  framework for studying collective dynamics, chimera states, synchronization,
+  and Lempel-Ziv complexity in nonlinearly coupled oscillator systems on ring
+  and complex graph topologies.
+authors:
+  - family-names: "García-Gutiérrez"
+    given-names: "Karel"
+    orcid: "https://orcid.org/0000-0002-1379-8774"
+keywords:
+  - "nonlinear dynamics"
+  - "coupled oscillators"
+  - "Kuramoto model"
+  - "chimera states"
+  - "synchronization"
+  - "Lempel-Ziv complexity"
+  - "computational physics"

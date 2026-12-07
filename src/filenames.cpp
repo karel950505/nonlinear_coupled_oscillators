@@ -5,6 +5,20 @@
 #include <string>
 
 namespace nco {
+namespace {
+
+std::string normalize_directory(const std::string& path) {
+    if (path.empty()) {
+        return "./";
+    }
+    const char last = path.back();
+    if (last != '/' && last != '\\') {
+        return path + '/';
+    }
+    return path;
+}
+
+}  // namespace
 
 std::string format_double(double value) {
     // std::to_string(double) is exactly what the original wrappers used, so
@@ -20,7 +34,7 @@ std::string modern_filename(const SimConfig& cfg,
                             bool pert,
                             bool transposed,
                             bool withControlSuffix) {
-    std::string name = cfg.path;
+    std::string name = normalize_directory(cfg.path);
     if (pert) {
         name += "pert_";
     }
@@ -51,7 +65,7 @@ std::string modern_filename(const SimConfig& cfg,
 }
 
 std::string graph_filename(const SimConfig& cfg, bool pert, bool transposed) {
-    std::string name = cfg.path;
+    std::string name = normalize_directory(cfg.path);
     if (pert) {
         name += "pert_";
     }
@@ -78,7 +92,7 @@ std::string model_filename(const SimConfig& cfg,
                            bool pert,
                            bool transposed,
                            bool withControlSuffix) {
-    std::string name = cfg.path;
+    std::string name = normalize_directory(cfg.path);
     if (transposed) {
         name += "transposed_";
     }
@@ -103,7 +117,7 @@ std::string model_filename(const SimConfig& cfg,
 }
 
 std::string legacy_filename(const SimConfig& cfg, const std::string& kind) {
-    return cfg.path + kind + cfg.legacyInputName;
+    return normalize_directory(cfg.path) + kind + cfg.legacyInputName;
 }
 
 }  // namespace nco

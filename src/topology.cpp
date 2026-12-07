@@ -45,14 +45,18 @@ std::vector<std::vector<Neighbor>> read_adjacency(const std::string& path, int N
             if (raw != '0' && raw != '1') {
                 throw std::runtime_error("invalid adjacency character in " + path);
             }
+            if (column >= N) {
+                throw std::runtime_error("adjacency row too long in " + path);
+            }
             if (raw == '1') {
                 neighbors[static_cast<std::size_t>(row)].push_back(
                     Neighbor{column, 1.0, column});
             }
             ++column;
         }
-        if (column < N) {
-            throw std::runtime_error("adjacency row too short in " + path);
+        if (column != N) {
+            throw std::runtime_error(column < N ? "adjacency row too short in " + path
+                                                : "adjacency row too long in " + path);
         }
         ++row;
     }

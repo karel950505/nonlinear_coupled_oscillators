@@ -7,6 +7,8 @@
 
 #include <getopt.h>
 
+#include <cerrno>
+#include <climits>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -160,6 +162,34 @@ void print_usage(std::ostream& out) {
 
 bool parse_bool_arg(const char* text, bool& value) {
     return parse_bool(text != nullptr ? text : "", value);
+}
+
+bool parse_int_arg(const char* str, int& value) {
+    if (str == nullptr || *str == '\0') {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const long val = std::strtol(str, &end, 10);
+    if (errno != 0 || end == str || *end != '\0' || val < INT_MIN || val > INT_MAX) {
+        return false;
+    }
+    value = static_cast<int>(val);
+    return true;
+}
+
+bool parse_double_arg(const char* str, double& value) {
+    if (str == nullptr || *str == '\0') {
+        return false;
+    }
+    char* end = nullptr;
+    errno = 0;
+    const double val = std::strtod(str, &end);
+    if (errno != 0 || end == str || *end != '\0') {
+        return false;
+    }
+    value = val;
+    return true;
 }
 
 bool apply_model_override(SimConfig& cfg, const std::string& key, double value,
@@ -352,25 +382,46 @@ int run_unified_cli(int argc, char** argv) {
                 cfg.adjFile = optarg;
                 break;
             case 'N':
-                cfg.N = std::atoi(optarg);
+                if (!parse_int_arg(optarg, cfg.N)) {
+                    std::cerr << "Error: invalid integer for -N: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'T':
-                cfg.T = std::atoi(optarg);
+                if (!parse_int_arg(optarg, cfg.T)) {
+                    std::cerr << "Error: invalid integer for -T: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'd':
-                cfg.deltaT = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.deltaT)) {
+                    std::cerr << "Error: invalid double for -d: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'r':
-                cfg.range = std::atoi(optarg);
+                if (!parse_int_arg(optarg, cfg.range)) {
+                    std::cerr << "Error: invalid integer for -r: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'w':
-                cfg.W = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.W)) {
+                    std::cerr << "Error: invalid double for -w: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'g':
-                cfg.Gamma = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.Gamma)) {
+                    std::cerr << "Error: invalid double for -g: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'k':
-                cfg.K = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.K)) {
+                    std::cerr << "Error: invalid double for -k: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'p':
                 cfg.path = optarg;
@@ -385,13 +436,19 @@ int run_unified_cli(int argc, char** argv) {
                 transposed = optarg;
                 break;
             case 'x':
-                cfg.transient = std::atoi(optarg);
+                if (!parse_int_arg(optarg, cfg.transient)) {
+                    std::cerr << "Error: invalid integer for -x: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'b':
                 binarize = optarg;
                 break;
             case 'c':
-                cfg.controlUnitsCount = std::atoi(optarg);
+                if (!parse_int_arg(optarg, cfg.controlUnitsCount)) {
+                    std::cerr << "Error: invalid integer for -c: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case 'm':
                 controlMode = optarg;
@@ -419,52 +476,100 @@ int run_unified_cli(int argc, char** argv) {
                 cfg.seed = static_cast<std::uint64_t>(std::strtoull(optarg, nullptr, 10));
                 break;
             case OPT_TOL:
-                cfg.absTol = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.absTol)) {
+                    std::cerr << "Error: invalid double for --tol: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_PHASE_LAG:
-                cfg.modelParams.phaseLag = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.phaseLag)) {
+                    std::cerr << "Error: invalid double for --phase-lag: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_THETA_ETA:
-                cfg.W = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.W)) {
+                    std::cerr << "Error: invalid double for --theta-eta: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_THETA_PULSE:
-                cfg.modelParams.thetaPulsePower = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.thetaPulsePower)) {
+                    std::cerr << "Error: invalid double for --theta-pulse-power: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_SL_MU:
-                cfg.modelParams.stuartLandauMu = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.stuartLandauMu)) {
+                    std::cerr << "Error: invalid double for --mu: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_FHN_EPSILON:
-                cfg.modelParams.fhnEpsilon = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.fhnEpsilon)) {
+                    std::cerr << "Error: invalid double for --fhn-epsilon: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_FHN_A:
-                cfg.modelParams.fhnA = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.fhnA)) {
+                    std::cerr << "Error: invalid double for --fhn-a: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_FHN_B:
-                cfg.modelParams.fhnB = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.fhnB)) {
+                    std::cerr << "Error: invalid double for --fhn-b: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_FHN_CURRENT:
-                cfg.modelParams.fhnCurrent = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.fhnCurrent)) {
+                    std::cerr << "Error: invalid double for --fhn-current: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_VDP_MU:
-                cfg.modelParams.vdpMu = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.vdpMu)) {
+                    std::cerr << "Error: invalid double for --vdp-mu: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_ROSSLER_A:
-                cfg.modelParams.rosslerA = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.rosslerA)) {
+                    std::cerr << "Error: invalid double for --rossler-a: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_ROSSLER_B:
-                cfg.modelParams.rosslerB = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.rosslerB)) {
+                    std::cerr << "Error: invalid double for --rossler-b: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_ROSSLER_C:
-                cfg.modelParams.rosslerC = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.rosslerC)) {
+                    std::cerr << "Error: invalid double for --rossler-c: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_LORENZ_SIGMA:
-                cfg.modelParams.lorenzSigma = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.lorenzSigma)) {
+                    std::cerr << "Error: invalid double for --lorenz-sigma: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_LORENZ_RHO:
-                cfg.modelParams.lorenzRho = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.lorenzRho)) {
+                    std::cerr << "Error: invalid double for --lorenz-rho: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_LORENZ_BETA:
-                cfg.modelParams.lorenzBeta = std::atof(optarg);
+                if (!parse_double_arg(optarg, cfg.modelParams.lorenzBeta)) {
+                    std::cerr << "Error: invalid double for --lorenz-beta: " << optarg << "\n";
+                    return 1;
+                }
                 break;
             case OPT_MODEL_PARAM: {
                 std::string key;
@@ -482,7 +587,11 @@ int run_unified_cli(int argc, char** argv) {
                 print_usage(std::cout);
                 return 0;
             case 'V':
-                std::cout << "nco 1.0\n";
+#ifdef NCO_VERSION_STRING
+                std::cout << "nco " << NCO_VERSION_STRING << "\n";
+#else
+                std::cout << "nco 1.0.0\n";
+#endif
                 return 0;
             default:
                 print_usage(std::cerr);
