@@ -184,12 +184,20 @@ Generic override keys are `alpha`, `pulse`/`pulse-power`, `mu`, `epsilon`, `a`, 
 ### Topologies: Ring vs. Graph
 
 1. **1D Periodic Ring (`--topology ring`)**:
-   Oscillators are arranged on a regular periodic 1D lattice of size $N$. Oscillator $k$ couples to all neighbours within a symmetric range $r \ge 1$:
-   $$\mathcal{N}_k = \{(k + \delta) \pmod N \mid \delta \in [-r, r], \delta \neq 0\}$$
-   Each edge has unit weight $A_{kl} = 1.0$.
+Oscillators are arranged on a regular periodic 1D lattice of size $N$. Oscillator $k$ couples to all neighbours within a symmetric range $r \ge 1$:
+$$\mathcal{N}_k = \{(k + \delta) \pmod N \mid \delta \in [-r, r], \delta \neq 0\}$$
+Each edge has unit weight $A_{kl} = 1.0$.
 
 2. **Complex Network / Graph (`--topology graph`)**:
-   Connectivity is defined by an explicit adjacency matrix loaded via `-A / --adjacency`. For modern graph solvers, each row is a sequence of `0` and `1` characters representing directed/undirected links. For legacy `kuramoto_random_graph`, arbitrary floating-point weights $A_{kl}$ are supported.
+Connectivity is defined by an explicit adjacency matrix loaded via `-A / --adjacency`. For modern graph solvers, each row is a sequence of `0` and `1` characters representing directed/undirected links. For legacy `kuramoto_random_graph`, arbitrary floating-point weights $A_{kl}$ are supported.
+
+3. **Built-in random graph generation**:
+The unified CLI supports three random graph generators (implies `-Z graph`, incompatible with `-A`):
+* **`-Er p`** — Erdős-Rényi directed graph $G(N,p)$: each ordered pair $k \neq l$ is connected independently with probability $p \in [0,1]$. No self-loops.
+* **`-Ws k p`** — Watts-Strogatz small-world: start from a $k$-nearest-neighbor ring ($k$ even, $k < N$), then rewire each edge with probability $p$. Undirected; both adjacency directions are added. $k > 0$ even and $k < N$; $0 \le p \le 1$.
+* **`-Ba m`** — Barabási-Albert scale-free: seed with a complete graph of $m_0 = \max(2,m)$ nodes, then add $N-m$ nodes each attaching $m$ edges via preferential attachment. Undirected; both directions added. $1 \le m < N$.
+
+All three use a dedicated $std::mt19937_64$ RNG seeded from `--seed` ($0$ uses clock + `random_device$); results are deterministic for fixed seed. The coupling range `-r` is automatically set to $1$ for generated graphs.
 
 ### Independent Control Units
 
@@ -281,7 +289,10 @@ Running `./build/nco` without arguments or with `-h / --help` displays the full 
 | **Model & Topology** | | | | |
 | `-M` | `--model` | string | `kuramoto` | Oscillator model: `kuramoto`, `alz`, `sakaguchi-kuramoto`/`sk`, `winfree`, `theta-neuron`/`theta`/`qif`, `stuart-landau`/`sl`, `fitzhugh-nagumo`/`fhn`, `van-der-pol`/`vdp`, `rossler`, or `lorenz`. |
 | `-Z` | `--topology` | string | `ring` | Interaction topology: `ring` or `graph`. |
-| `-A` | `--adjacency` | path | `""` | Adjacency matrix file ($N$ rows of binary digits, required for `graph`). |
+| `-A` | `--adjacency` | path | `""` | Adjacency matrix file ($N$ rows of binary digits; required unless a random graph generator is selected). |
+| `-Er` | | double | `0.0` | Erdős-Rényi directed graph probability $p \in [0,1]$ (implies `-Z graph`, incompatible with `-A`). |
+| `-Ws` | | int,double | $k$ even, $0 < k < N$; $p \in [0,1]$ | Watts-Strogatz small-world (implies `-Z graph`, incompatible with `-A`). |
+| `-Ba` | | int | $1 \le m < N` | Barabási-Albert scale-free (implies `-Z graph`, incompatible with `-A`). |
 | **Integration Parameters** | | | | |
 | `-N` | `--oscillators` | int | required | Total number of oscillators ($N > 0$). |
 | `-T` | `--time` | int | required | Total simulation time ($T > 0$). |
@@ -361,6 +372,18 @@ Produces both `binarized_activity_sin_...` and `pert_binarized_activity_sin_...`
     -p ./results/
 ```
 The same run can use the preset wrapper: `./build/rossler -Z ring -N 20 -T 20 -d 0.01 -r 1 -k 0.1 -a x -S 424242 -p ./results/`. Use a smaller timestep for Rossler/Lorenz than for phase models; chaotic trajectories are sensitive to the integrator and initial state.
+
+#### 5. Generated Random Graph
+```bash
+./build/nco -M kuramoto -Er 0.3 -N 50 -T 1 -d 0.1 -S 12345 -p ./results/
+```
+Produces `activity_phase_W=0.000000_Gamma=0.000000_K=0.000000_N=50_T=1_deltaT=0.100000_range=1_er=0.300000.dat` (deterministic for the given seed). The `-Er` flag implies `-Z graph`; `-A` is not needed. Same pattern works for `-Ws 4 0.3` and `-Ba 3`.
+
+```bash
+./build/nco -M rossler -Er 0.3 -N 4 -T 1 -d 0.05 -k 0.1 -a x -S 12345 -p ./results/
+```
+Works with all 10 models; the generator suffix `_er=0.300000` appears in output filenames.
+```
 
 ---
 
@@ -561,7 +584,10 @@ nonlinear_coupled_oscillators/
 │   ├── initial_conditions.hpp  # seed_rng(), random states/phases, bit_flip(), readers/writers
 │   ├── legacy.hpp              # read_legacy_param_file(), read_legacy_graph_file()
 │   ├── solver.hpp              # run(SimConfig) declaration
-│   └── topology.hpp            # build_ring_neighbors(), read_adjacency()
+│   └── topology.hpp            # build_ring_neighbors(), read_adjacency(),
+│                                 generate_er_graph(), generate_ws_graph(),
+│                                 generate_ba_graph(), build_random_graph(),
+│                                 validate_random_graph()
 ├── src/
 │   ├── main.cpp                # nco entry: main() -> run_unified_cli()
 │   ├── cli.cpp                 # getopt_long parsing, validation, builds SimConfig, calls run()
@@ -745,7 +771,7 @@ Coupling and parameter rules:
 | `graph` | Explicit network read from `-A FILE`: $N$ lines of `0`/`1` characters. Each `1` at row $k$, column $l$ is a link $k \leftarrow l$. | `src/topology.cpp:read_adjacency()` | Unit weight $1.0$ per link (modern graph). |
 | *(legacy)* `kuramoto_random_graph` wrapper | Explicit weighted matrix read from a positional input file: arbitrary floating-point weights $A_{kl}$. | `src/legacy.cpp:read_legacy_graph_file()` | Arbitrary float weights from the file. |
 
-**Range `-r`:** Only meaningful for `ring`. It is the coupling radius; must be non-zero. For `graph`, range is ignored (set to 1 internally for legacy naming).
+**Range `-r`:** Only meaningful for `ring`. It is the coupling radius; must be non-zero. For `graph` generated via an adjacency file (`-A`), range is ignored (set to 1 internally for legacy naming). For graphs generated with `-Er`/`-Ws`/`-Ba`, range is automatically set to $1$ and has no effect on the coupling.
 
 ### 9.3 Activity transform (`-a / --activity`)
 
