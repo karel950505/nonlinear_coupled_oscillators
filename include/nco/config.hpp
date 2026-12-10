@@ -28,6 +28,9 @@ enum class Model {
 //         arbitrary weights for the legacy kuramoto_random_graph input).
 enum class Topology { Ring, Graph };
 
+// Random graph generation mode (implies Topology::Graph).
+enum class GraphGenerator { None, ErdosRenyi, WattsStrogatz, BarabasiAlbert };
+
 // How control ("independent") units participate in the coupling sum.
 //   None              : every neighbour contributes.
 //   Influential       : only non-control nodes receive coupling.
@@ -129,6 +132,11 @@ struct SimConfig {
     Model model = Model::Kuramoto;
     ModelParameters modelParams;
     Topology topology = Topology::Ring;
+    GraphGenerator graphGenerator = GraphGenerator::None;
+    double erProbability = 0.0;
+    int wsK = 0;
+    double wsRewireProbability = 0.0;
+    int baM = 0;
     ControlMode controlMode = ControlMode::None;
     int controlUnitsCount = 0;
     std::vector<int> controlUnits;
@@ -171,6 +179,7 @@ struct SimConfig {
 std::string to_string(Model model);
 std::string to_string(Activity activity);
 std::string to_string(ControlMode mode);
+std::string to_string(GraphGenerator generator);
 
 bool parse_bool(const std::string& text, bool& out);
 bool parse_tristate(const std::string& text, TriState& out);

@@ -298,7 +298,9 @@ int run_unified_cli(int argc, char** argv) {
         OPT_LORENZ_SIGMA,
         OPT_LORENZ_RHO,
         OPT_LORENZ_BETA,
-        OPT_MODEL_PARAM
+        OPT_MODEL_PARAM,
+        OPT_ER,
+        OPT_BA
     };
 
     static option longOptions[] = {
@@ -345,8 +347,10 @@ int run_unified_cli(int argc, char** argv) {
         {"lorenz-sigma", required_argument, nullptr, OPT_LORENZ_SIGMA},
         {"lorenz-rho", required_argument, nullptr, OPT_LORENZ_RHO},
         {"lorenz-beta", required_argument, nullptr, OPT_LORENZ_BETA},
-        {"model-param", required_argument, nullptr, OPT_MODEL_PARAM},
-        {"help", no_argument, nullptr, 'h'},
+         {"model-param", required_argument, nullptr, OPT_MODEL_PARAM},
+         {"er", required_argument, nullptr, OPT_ER},
+         {"ba", required_argument, nullptr, OPT_BA},
+         {"help", no_argument, nullptr, 'h'},
         {"version", no_argument, nullptr, 'V'},
         {nullptr, 0, nullptr, 0}};
 
@@ -368,6 +372,73 @@ int run_unified_cli(int argc, char** argv) {
 
     int optionIndex = 0;
     int current = 0;
+
+    // ----- Preprocess generator flags -Er, -Ws, -Ba -----
+    // Strip these flags (and their arguments) from argv so that getopt_long
+    // does not treat them as unknown options.  The remaining arguments keep their
+    // relative order and are passed to getopt_long.
+    int write = 1; // argv[0] = program name stays at index 0
+    int i = 1;
+    while (i < argc) {
+        std::string tok = argv[i];
+        if (tok == "-Er") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: -Er requires a probability argument\n";
+                return 1;
+            }
+            cfg.erProbability = std::strtod(argv[i + 1], nullptr);
+            cfg.graphGenerator = GraphGenerator::ErdosRenyi;
+            i += 2; // skip "-Er" and its probability
+            continue;
+        } else if (tok == "-Ws") {
+            if (i + 2 >= argc) {
+                std::cerr << "Error: -Ws requires k and p arguments\n";
+                return 1;
+            }
+            cfg.wsK = std::strtol(argv[i + 1], nullptr, 10);
+            cfg.wsRewireProbability = std::strtod(argv[i + 2], nullptr);
+            cfg.graphGenerator = GraphGenerator::WattsStrogatz;
+            i += 3; // skip "-Ws", k, p
+            continue;
+        } else if (tok == "-Ba") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: -Ba requires an m argument\n";
+                return 1;
+            }
+            cfg.baM = std::strtol(argv[i + 1], nullptr, 10);
+            cfg.graphGenerator = GraphGenerator::BarabasiAlbert;
+            i += 2; // skip "-Ba" and its m
+            continue;
+        } else if (tok == "--er") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: --er requires a probability argument\n";
+                return 1;
+            }
+            cfg.erProbability = std::strtod(argv[i + 1], nullptr);
+            cfg.graphGenerator = GraphGenerator::ErdosRenyi;
+            i += 2;
+            continue;
+        } else if (tok == "--ba") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: --ba requires an m argument\n";
+                return 1;
+            }
+            cfg.baM = std::strtol(argv[i + 1], nullptr, 10);
+            cfg.graphGenerator = GraphGenerator::BarabasiAlbert;
+            i += 2;
+            continue;
+        } else if (tok == "--ws") {
+            // long form not fully supported; just skip
+            ++i;
+            continue;
+        }
+        // keep this argument
+        argv[write++] = argv[i];
+        ++i;
+    }
+    argc = write;
+    argv[argc] = nullptr; // terminate the new argv
+
     while ((current = getopt_long(argc, argv,
                                   "M:Z:A:m:N:T:d:r:w:g:k:p:a:s:t:x:b:c:e:i:f:u:v:S:hV",
                                   longOptions, &optionIndex)) != -1) {
@@ -621,6 +692,13 @@ int run_unified_cli(int argc, char** argv) {
         std::cerr << "Error: invalid topology: " << topology << "\n";
         return 1;
     }
+
+    // If a random-graph generator was selected, force graph topology and modern naming.
+    if (cfg.graphGenerator != GraphGenerator::None) {
+        cfg.topology = Topology::Graph;
+        cfg.naming = OutputNaming::ModernGraph;
+        if (cfg.range == 0) cfg.range = 1;
+    }
     if (!parse_control_mode(controlMode, cfg.controlMode)) {
         std::cerr << "Error: invalid control mode: " << controlMode << "\n";
         return 1;
@@ -688,7 +766,7 @@ int run_unified_cli(int argc, char** argv) {
 
     if (cfg.topology == Topology::Graph) {
         cfg.naming = OutputNaming::ModernGraph;
-        if (cfg.adjFile.empty() && cfg.adjacency.empty()) {
+        if (cfg.adjFile.empty() && cfg.adjacency.empty() && cfg.graphGenerator == GraphGenerator::None) {
             std::cerr << "Error: graph topology requires -A FILE\n";
             return 1;
         }

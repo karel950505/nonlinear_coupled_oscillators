@@ -230,4 +230,18 @@ bool parse_control_mode(const std::string& text, ControlMode& out) {
     return false;
 }
 
+std::string to_string(GraphGenerator generator) {
+    switch (generator) {
+        case GraphGenerator::ErdosRenyi:
+            return "erdos-renyi";
+        case GraphGenerator::WattsStrogatz:
+            return "watts-strogatz";
+        case GraphGenerator::BarabasiAlbert:
+            return "barabasi-albert";
+        case GraphGenerator::None:
+        default:
+            return "none";
+    }
+}
+
 }  // namespace nco

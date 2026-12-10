@@ -26,6 +26,25 @@ std::string format_double(double value) {
     return std::to_string(value);
 }
 
+std::string graph_generator_suffix(const SimConfig& cfg) {
+    if (cfg.graphGenerator == GraphGenerator::None) return "";
+    std::string suffix;
+    switch (cfg.graphGenerator) {
+        case GraphGenerator::ErdosRenyi:
+            suffix = "_er=" + format_double(cfg.erProbability);
+            break;
+        case GraphGenerator::WattsStrogatz:
+            suffix = "_ws=" + std::to_string(cfg.wsK) + "_" + format_double(cfg.wsRewireProbability);
+            break;
+        case GraphGenerator::BarabasiAlbert:
+            suffix = "_ba=" + std::to_string(cfg.baM);
+            break;
+        default:
+            suffix = "";
+    }
+    return suffix;
+}
+
 std::string activity_name(Activity activity) {
     return to_string(activity);
 }
@@ -84,6 +103,7 @@ std::string graph_filename(const SimConfig& cfg, bool pert, bool transposed) {
     name += "_T=" + std::to_string(cfg.T);
     name += "_deltaT=" + format_double(cfg.deltaT);
     name += "_range=" + std::to_string(cfg.range);
+    name += graph_generator_suffix(cfg);
     name += ".dat";
     return name;
 }
@@ -108,6 +128,7 @@ std::string model_filename(const SimConfig& cfg,
     name += "_T=" + std::to_string(cfg.T);
     name += "_deltaT=" + format_double(cfg.deltaT);
     name += "_range=" + std::to_string(cfg.range);
+    name += graph_generator_suffix(cfg);
     name += model_filename_parameters(cfg);
     if (withControlSuffix) {
         name += "_IndependentControlUnits=" + std::to_string(cfg.controlUnitsCount);

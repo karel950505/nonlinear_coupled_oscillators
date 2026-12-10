@@ -334,7 +334,8 @@ bool solve_once(const SimConfig& cfg,
 }  // namespace
 
 int run(SimConfig cfg) {
-    if (cfg.N <= 0 || cfg.T <= 0 || cfg.deltaT <= 0.0 || cfg.range == 0) {
+    if (cfg.N <= 0 || cfg.T <= 0 || cfg.deltaT <= 0.0 ||
+        (cfg.range == 0 && cfg.graphGenerator == GraphGenerator::None)) {
         std::cerr << "Error: N, T, deltaT must be positive and range nonzero\n";
         return 1;
     }
@@ -375,26 +376,41 @@ int run(SimConfig cfg) {
     }
 
     std::vector<std::vector<Neighbor>> neighbors;
-    try {
-        if (cfg.topology == Topology::Ring) {
-            neighbors = build_ring_neighbors(cfg.N, cfg.range);
-        } else {
-            if (cfg.adjacency.empty()) {
-                if (cfg.adjFile.empty()) {
-                    std::cerr << "Error: graph topology requires --adjacency\n";
+    // ----- handle random-graph generator -------------------------------------------------
+    if (cfg.graphGenerator != GraphGenerator::None) {
+        if (cfg.range == 0) cfg.range = 1;               // keep naming consistent
+        if (cfg.topology != Topology::Graph) {
+            std::cerr << "Error: random graph generation requires graph topology\n";
+            return 1;
+        }
+        std::string err;
+        if (!validate_random_graph(cfg, &err)) {
+            std::cerr << "Error: " << err << "\n";
+            return 1;
+        }
+        neighbors = build_random_graph(cfg);
+    } else {
+        try {
+            if (cfg.topology == Topology::Ring) {
+                neighbors = build_ring_neighbors(cfg.N, cfg.range);
+            } else {
+                if (cfg.adjacency.empty()) {
+                    if (cfg.adjFile.empty()) {
+                        std::cerr << "Error: graph topology requires --adjacency\n";
+                        return 1;
+                    }
+                    cfg.adjacency = read_adjacency(cfg.adjFile, cfg.N);
+                }
+                if (cfg.adjacency.size() != n) {
+                    std::cerr << "Error: adjacency must have N rows\n";
                     return 1;
                 }
-                cfg.adjacency = read_adjacency(cfg.adjFile, cfg.N);
+                neighbors = cfg.adjacency;
             }
-            if (cfg.adjacency.size() != n) {
-                std::cerr << "Error: adjacency must have N rows\n";
-                return 1;
-            }
-            neighbors = cfg.adjacency;
+        } catch (const std::exception& error) {
+            std::cerr << "Error: " << error.what() << "\n";
+            return 1;
         }
-    } catch (const std::exception& error) {
-        std::cerr << "Error: " << error.what() << "\n";
-        return 1;
     }
 
     if (cfg.controlUnitsCount < 0 || cfg.controlUnitsCount > cfg.N) {
