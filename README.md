@@ -58,9 +58,9 @@ This repo now ships a self‑contained documentation book under `docs/`:
 | **[07‑examples](docs/07-examples.md)** | Coverage matrix + curated recipes (every model, generator, observable, control mode, output mode, input source, wrapper) |
 | **[08‑legacy‑wrappers](docs/08-legacy-wrappers.md)** | 19 wrappers, CLI families, cumulative mode, parity policy |
 | **[09‑analysis‑workflows](docs/09-analysis-workflows.md)** | Lempel‑Ziv, spacetime plots, order parameter, analysis pipeline |
-| **[transitions-map](docs/transitions-map.md)** | Spatial LZ h/E maps: `scripts/transitions_map.py`, `(ω, γ)` sweeps per `λ`, checkpoint/resume |
 | **[10‑testing‑and‑reproducibility](docs/10-testing-and-reproducibility.md)** | Build, 26 golden + 1 unit cases, tolerance policy, adding cases |
 | **[11‑references‑and‑glossary](docs/11-references-and-glossary.md)** | Citations, symbol table, glossary, further reading |
+| **[transitions-map](scripts/transitions-map.md)** | Spatial LZ h/E maps: `scripts/transitions_map.py`, `(ω, γ)` sweeps per `λ`, checkpoint/resume |
 
 Start with **[`docs/README.md`](docs/README.md)** (book index) and follow the reading order for your role (student / theoretician / experimentalist / legacy user).
 
@@ -70,7 +70,7 @@ Start with **[`docs/README.md`](docs/README.md)** (book index) and follow the re
 
 ```bibtex
 @software{garcia2026nco,
-  author       = {Karel García‑Gutiérrez},
+  author       = {Kárel García Medina},
   title        = {{Nonlinear Coupled Oscillators (nco): High-performance C++17 simulation engine}},
   year         = {2026},
   version      = {1.0.0},

@@ -25,9 +25,9 @@ This is a self-contained study guide for the `nco` simulation framework. It cove
 | [07‑examples](07-examples.md) | Coverage matrix + curated recipes; λ sweep; K/W/Γ/N/Δt guidance; every model, generator, observable, control mode, output mode, input source, wrapper |
 | [08‑legacy‑wrappers](08-legacy-wrappers.md) | All 19 wrappers (11 legacy + 8 presets), CLI families, positional formats, parity policy |
 | [09‑analysis‑workflows](09-analysis-workflows.md) | Output → Lempel‑Ziv, spacetime plots, order parameter, Python/Mathematica stubs |
-| [transitions-map](transitions-map.md) | Spatial LZ h/E maps: `scripts/transitions_map.py`, `(ω, γ)` sweeps per λ, checkpoint/resume |
 | [10‑testing‑and‑reproducibility](10-testing-and-reproducibility.md) | Build, ctest, 26 golden + 1 unit cases, tolerance policy, adding cases |
 | [11‑references‑and‑glossary](11-references-and-glossary.md) | Model/topology citations, symbol table, glossary, further reading |
+| [transitions-map](scripts/transitions-map.md) | Spatial LZ h/E maps: `scripts/transitions_map.py`, `(ω, γ)` sweeps per `λ`, checkpoint/resume |
 
 ## Quick start (60‑second)
 
@@ -49,4 +49,4 @@ All 27 ctest targets pass (23 original + 4 new `-Gr` cases). See [10‑testing�
 
 ---
 
-Generated from the `nco` C++17 simulation engine. © 2026 Karel García‑Gutiérrez.
+Generated from the `nco` C++17 simulation engine. © 2026 Kárel García Medina.

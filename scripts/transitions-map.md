@@ -154,7 +154,7 @@ All files are written relative to `--plots‑dir`; the `runs/` directory is **al
 
 * **Python** ≥ 3.9.  
 * **Packages**: `numpy ≥ 1.23`, `matplotlib ≥ 3.6`.  
-* **Bundled executables** (Linux x86‑64): `nco 1.0.0`, `lzcomplexity‑v3.0.0`.  
+* **Bundled executables** (Linux x86‑64): `nco` (build via `cmake --build build -j` → `build/nco`), `lzcomplexity v3.0.0` (<https://github.com/pleros-ai/lzcomplexity>; make it available on PATH).
 * `--check‑deps` prints a status table; `--install‑deps` / `--auto‑install‑deps` create a venv under `$XDG_CACHE_HOME/transitions_map/venv‑pyXY` (or under `--deps‑dir`).  
 * The first run automatically **bootstraps** the venv if the packages are missing; after that the script uses the installed environment.
 

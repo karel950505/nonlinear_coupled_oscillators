@@ -93,7 +93,7 @@ Key behaviors:
 - `KeyboardInterrupt` keeps written checkpoints; exit status `130`.
 - LZ scratch is removed on success unless `--keep-intermediate`; CSV checkpoints are always retained.
 
-Full reference: [transitions-map](transitions-map.md).
+Full reference: [transitions-map](scripts/transitions-map.md).
 
 ---
 *For detailed Python/Mathematica scripts, see the external implementations directory and the WolframScript examples.*

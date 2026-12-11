@@ -92,3 +92,22 @@
 - **Network theory**: Newman, *Networks* (Oxford, 2018); Barabási, *Network Science* (Cambridge, 2016).
 - **Numerical methods**: Press et al., *Numerical Recipes* (Cambridge, 2007); GSL documentation (https://www.gsllib.org/).
 - **Citation file**: `CITATION.cff$ in the repo root for Zenodo/GitHub metadata.
+
+## 11.5 Software citations
+
+| Software | Version | Reference |
+|---|---|---|
+| `lzcomplexity` | 3.0.0 | pleros-ai, `lzcomplexity`, 2026. <https://github.com/pleros-ai/lzcomplexity> |
+
+```bibtex
+@software{pleros-ai2026lzcomplexity,
+  author       = {{pleros-ai}},
+  title        = {{lzcomplexity}},
+  year         = {2026},
+  version      = {3.0.0},
+  url          = {https://github.com/pleros-ai/lzcomplexity}
+}
+```
+
+`lzcomplexity` computes the Lempel‑Ziv (LZ76) entropy density and effective‑measure
+complexity used by `scripts/transitions-map.py` for the spatial `h`/`E` maps.
