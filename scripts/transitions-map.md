@@ -88,8 +88,9 @@ Below are the most important ones, grouped by topic.
 | `--keep‑intermediate` | *off* | If **on**, the LZ scratch directory (`lempel/lz_<sig>/`) **is** kept after success; CSV checkpoints are **always** retained. |
 | `--fresh` | *off* | Discard an existing checkpoint for the current configuration. |
 | `--check‑deps` | *off* | Report Python/executable dependencies and exit. |
-| `--install‑deps / --auto‑install‑deps` | *off* | Install missing `numpy`, `matplotlib` into a private venv. |
+| `--install‑deps / --auto‑install‑deps` | *off* | Install missing `numpy`, `matplotlib` into a private venv. Falls back to a user-site pip install when venv creation is unavailable (e.g. Debian without `python3-venv` and no root access). |
 | `--deps‑dir` | `None` | Custom location for the auto‑installed venv. |
+| `--no-user-install` | *off* | Disable the automatic user-site pip install fallback. |
 
 ### 3.3 Progress & Interrupt
 
@@ -154,9 +155,10 @@ All files are written relative to `--plots‑dir`; the `runs/` directory is **al
 
 * **Python** ≥ 3.9.  
 * **Packages**: `numpy ≥ 1.23`, `matplotlib ≥ 3.6`.  
-* **Bundled executables** (Linux x86‑64): `nco` (build via `cmake --build build -j` → `build/nco`), `lzcomplexity v3.0.0` (<https://github.com/pleros-ai/lzcomplexity>; make it available on PATH).
+* **Bundled executables** (Linux x86‑64): `nco` (build via `cmake --build build -j` → `build/nco`), `lzcomplexity v3.0.0` (<https://github.com/pleros-ai/lzcomplexity>; make it available on PATH).  
 * `--check‑deps` prints a status table; `--install‑deps` / `--auto‑install‑deps` create a venv under `$XDG_CACHE_HOME/transitions_map/venv‑pyXY` (or under `--deps‑dir`).  
-* The first run automatically **bootstraps** the venv if the packages are missing; after that the script uses the installed environment.
+* The first run automatically **bootstraps** the venv if the packages are missing; after that the script uses the installed environment.  
+* **Robust fallback chain for remote machines:** if venv creation is unavailable (e.g. Debian without `python3-venv`, no root access), the script falls back to a **user-site pip install** (`pip install --user`), controlled by `--no-user-install` (enabled by default). If `pip` itself is missing, it bootstraps pip via `get-pip.py` before the user-site install. On non-TTY/remote machines, use `--install-deps` or `--auto-install-deps` to proceed without prompting.
 
 ---
 

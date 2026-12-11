@@ -92,6 +92,7 @@ Key behaviors:
 - Checkpoints allow **resuming** interrupted runs (re-run without `--fresh`; only missing points are recomputed).
 - `KeyboardInterrupt` keeps written checkpoints; exit status `130`.
 - LZ scratch is removed on success unless `--keep-intermediate`; CSV checkpoints are always retained.
+- **Remote machines:** missing `numpy`/`matplotlib` are installed automatically into a private venv under `$XDG_CACHE_HOME/transitions_map/`; if venv creation is unavailable (e.g. Debian without `python3-venv`, no root), the script falls back to a user-site pip install unless `--no-user-install` is given. On non‑TTY hosts use `--auto-install-deps` to proceed without prompting. Full details: [transitions-map §6](scripts/transitions-map.md#6-dependency-management).
 
 Full reference: [transitions-map](scripts/transitions-map.md).
 
