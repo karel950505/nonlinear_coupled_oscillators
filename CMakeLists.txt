@@ -12,13 +12,19 @@ endif()
 
 find_package(GSL REQUIRED)
 
+option(NCO_ENABLE_SANITIZERS "Enable Address and Undefined Behavior Sanitizers" OFF)
+option(NCO_STATIC_LINK "Fully static-link executables (including glibc)" ON)
+
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra)
-    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libstdc++ -static-libgcc")
-    set(GSL_STATIC_LINKER_FLAGS "-Wl,-Bstatic -lgsl -lgslcblas -Wl,-Bdynamic")
+    if(NCO_STATIC_LINK)
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static")
+    else()
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libstdc++ -static-libgcc")
+    endif()
+    set(GSL_STATIC_LINKER_FLAGS "-Wl,-Bstatic -lgsl -lgslcblas")
 endif()
 
-option(NCO_ENABLE_SANITIZERS "Enable Address and Undefined Behavior Sanitizers" OFF)
 if(NCO_ENABLE_SANITIZERS)
     add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address,undefined)
