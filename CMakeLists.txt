@@ -14,6 +14,8 @@ find_package(GSL REQUIRED)
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra)
+    set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -static-libstdc++ -static-libgcc")
+    set(GSL_STATIC_LINKER_FLAGS "-Wl,-Bstatic -lgsl -lgslcblas -Wl,-Bdynamic")
 endif()
 
 option(NCO_ENABLE_SANITIZERS "Enable Address and Undefined Behavior Sanitizers" OFF)
@@ -41,7 +43,7 @@ target_include_directories(nco_core PUBLIC
 target_compile_definitions(nco_core PUBLIC
     NCO_VERSION_STRING="${PROJECT_VERSION}"
 )
-target_link_libraries(nco_core PUBLIC GSL::gsl GSL::gslcblas m)
+target_link_libraries(nco_core PUBLIC ${GSL_STATIC_LINKER_FLAGS} m)
 
 add_executable(nco src/main.cpp)
 target_link_libraries(nco PRIVATE nco_core)
