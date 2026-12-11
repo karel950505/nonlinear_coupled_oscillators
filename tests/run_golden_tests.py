@@ -235,6 +235,48 @@ CASES = {
         "rtol": 1e-6,
         "atol": 1e-8,
     },
+    "gr_lambda0": {
+        "bin": "nco",
+        "positional": False,
+        "args": [
+            "-M", "kuramoto", "-Gr", "0.0", "-r", "2", "-N", "8",
+            "-T", "2", "-d", "0.1", "-w", "0.4", "-g", "0.3", "-k", "0.6",
+            "-a", "sin", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "gr_lambda0"),
+    },
+    "gr_lambda05": {
+        "bin": "nco",
+        "positional": False,
+        "args": [
+            "-M", "kuramoto", "-Gr", "0.5", "-r", "2", "-N", "8",
+            "-T", "2", "-d", "0.1", "-w", "0.4", "-g", "0.3", "-k", "0.6",
+            "-a", "sin", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "gr_lambda05"),
+    },
+    "gr_lambda1": {
+        "bin": "nco",
+        "positional": False,
+        "args": [
+            "-M", "kuramoto", "-Gr", "1.0", "-r", "2", "-N", "8",
+            "-T", "2", "-d", "0.1", "-w", "0.4", "-g", "0.3", "-k", "0.6",
+            "-a", "sin", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "gr_lambda1"),
+    },
+    "rossler_gr": {
+        "bin": "nco",
+        "positional": False,
+        "args": [
+            "-M", "rossler", "-Gr", "0.5", "-r", "2", "-N", "6",
+            "-T", "1", "-d", "0.05", "-k", "0.1", "-a", "x", "-S", "1234567890",
+        ],
+        "ref": os.path.join(REF_DIR, "rossler_gr"),
+        "comparison": "tolerance",
+        "rtol": 1e-6,
+        "atol": 1e-8,
+    },
 }
 
 

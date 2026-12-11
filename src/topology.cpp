@@ -252,6 +252,18 @@ std::vector<std::vector<Neighbor>> generate_ba_graph(int N, int m, std::uint64_t
 }
 
 // ---------------------------------------------------------------------------
+// Gradual ring reconnection: start from the -r nearest-neighbor ring and rewire
+// each edge with probability lambda.
+//   - lambda = 0 returns build_ring_neighbors() exactly.
+//   - lambda = 1 returns a randomized graph with the same edge count (N * range).
+//   - Intermediate lambda performs Watts-Strogatz-style rewiring with K = 2*range.
+std::vector<std::vector<Neighbor>> generate_ring_rewire_graph(int N, int range, double lambda, std::uint64_t seed) {
+    if (lambda <= 0.0) {
+        return build_ring_neighbors(N, range);
+    }
+    return generate_ws_graph(N, 2 * range, lambda, seed);
+}
+// ---------------------------------------------------------------------------
 // Dispatch according to cfg.graphGenerator.
 std::vector<std::vector<Neighbor>> build_random_graph(const SimConfig& cfg) {
     std::vector<std::vector<Neighbor>> neighbors;
@@ -265,6 +277,10 @@ std::vector<std::vector<Neighbor>> build_random_graph(const SimConfig& cfg) {
         case GraphGenerator::BarabasiAlbert:
             neighbors = generate_ba_graph(static_cast<int>(cfg.N), cfg.baM, cfg.seed);
             break;
+        case GraphGenerator::RingRewire: {
+            neighbors = generate_ring_rewire_graph(static_cast<int>(cfg.N), cfg.range, cfg.ringRewireProbability, cfg.seed);
+            break;
+        }
         default:
             throw std::runtime_error("no random graph generator selected");
     }
@@ -315,6 +331,23 @@ bool validate_random_graph(const SimConfig& cfg, std::string* error) {
             int m = cfg.baM;
             if (m <= 0 || m >= static_cast<int>(cfg.N)) {
                 if (error) *error = "BA: m must satisfy 1 <= m < N";
+                return false;
+            }
+            break;
+        }
+        case GraphGenerator::RingRewire: {
+            int r = cfg.range;
+            double lambda = cfg.ringRewireProbability;
+            if (r <= 0) {
+                if (error) *error = "ring rewire: range must be positive";
+                return false;
+            }
+            if (2 * r >= static_cast<int>(cfg.N)) {
+                if (error) *error = "ring rewire: range must satisfy 2*range < N";
+                return false;
+            }
+            if (!std::isfinite(lambda) || lambda < 0.0 || lambda > 1.0) {
+                if (error) *error = "ring rewire probability lambda must be in [0,1]";
                 return false;
             }
             break;

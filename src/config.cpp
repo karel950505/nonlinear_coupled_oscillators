@@ -238,6 +238,8 @@ std::string to_string(GraphGenerator generator) {
             return "watts-strogatz";
         case GraphGenerator::BarabasiAlbert:
             return "barabasi-albert";
+        case GraphGenerator::RingRewire:
+            return "ring-rewire";
         case GraphGenerator::None:
         default:
             return "none";

@@ -42,8 +42,14 @@ void print_usage(std::ostream& out) {
             "        Interaction network topology (default: ring):\n"
             "          ring  : 1D periodic ring with distance range -r <= offset <= r (requires -r)\n"
             "          graph : Arbitrary network defined by adjacency matrix (-A) or\n"
-            "                  generated internally via -Er/-Ws/-Ba flags (implies\n"
+            "                  generated internally via -Er/-Ws/-Ba/-Gr flags (implies\n"
             "                  -Z graph, incompatible with -A).\n"
+           "  -Gr <lambda>\n"
+           "        Gradual ring reconnection: start from the -r nearest-neighbor ring and\n"
+           "        rewire each edge with probability lambda in [0,1] (implies -Z graph;\n"
+           "        incompatible with -A). lambda=0 is the pure ring; lambda=1 is a\n"
+           "        randomized graph with the same edge count. Uses -r as the base ring\n"
+           "        range (default 1).\n"
            "  -A, --adjacency <FILE>\n"
            "        Path to graph adjacency matrix file (N lines of 0/1 characters).\n"
            "\n"
@@ -388,6 +394,10 @@ int run_unified_cli(int argc, char** argv) {
                 std::cerr << "Error: -Er requires a probability argument\n";
                 return 1;
             }
+            if (cfg.graphGenerator != GraphGenerator::None) {
+                std::cerr << "Error: cannot combine -Er with another graph generator flag\n";
+                return 1;
+            }
             cfg.erProbability = std::strtod(argv[i + 1], nullptr);
             cfg.graphGenerator = GraphGenerator::ErdosRenyi;
             i += 2; // skip "-Er" and its probability
@@ -395,6 +405,10 @@ int run_unified_cli(int argc, char** argv) {
         } else if (tok == "-Ws") {
             if (i + 2 >= argc) {
                 std::cerr << "Error: -Ws requires k and p arguments\n";
+                return 1;
+            }
+            if (cfg.graphGenerator != GraphGenerator::None) {
+                std::cerr << "Error: cannot combine -Ws with another graph generator flag\n";
                 return 1;
             }
             cfg.wsK = std::strtol(argv[i + 1], nullptr, 10);
@@ -407,13 +421,34 @@ int run_unified_cli(int argc, char** argv) {
                 std::cerr << "Error: -Ba requires an m argument\n";
                 return 1;
             }
+            if (cfg.graphGenerator != GraphGenerator::None) {
+                std::cerr << "Error: cannot combine -Ba with another graph generator flag\n";
+                return 1;
+            }
             cfg.baM = std::strtol(argv[i + 1], nullptr, 10);
             cfg.graphGenerator = GraphGenerator::BarabasiAlbert;
             i += 2; // skip "-Ba" and its m
             continue;
+        } else if (tok == "-Gr") {
+            if (i + 1 >= argc) {
+                std::cerr << "Error: -Gr requires a probability argument\n";
+                return 1;
+            }
+            if (cfg.graphGenerator != GraphGenerator::None) {
+                std::cerr << "Error: cannot combine -Gr with another graph generator flag\n";
+                return 1;
+            }
+            cfg.ringRewireProbability = std::strtod(argv[i + 1], nullptr);
+            cfg.graphGenerator = GraphGenerator::RingRewire;
+            i += 2; // skip "-Gr" and its lambda
+            continue;
         } else if (tok == "--er") {
             if (i + 1 >= argc) {
                 std::cerr << "Error: --er requires a probability argument\n";
+                return 1;
+            }
+            if (cfg.graphGenerator != GraphGenerator::None) {
+                std::cerr << "Error: cannot combine --er with another graph generator flag\n";
                 return 1;
             }
             cfg.erProbability = std::strtod(argv[i + 1], nullptr);
@@ -423,6 +458,10 @@ int run_unified_cli(int argc, char** argv) {
         } else if (tok == "--ba") {
             if (i + 1 >= argc) {
                 std::cerr << "Error: --ba requires an m argument\n";
+                return 1;
+            }
+            if (cfg.graphGenerator != GraphGenerator::None) {
+                std::cerr << "Error: cannot combine --ba with another graph generator flag\n";
                 return 1;
             }
             cfg.baM = std::strtol(argv[i + 1], nullptr, 10);

@@ -30,6 +30,10 @@ set(GOLDEN_CASES
     sl_graph_cu
     rossler_x
     lorenz_x
+    gr_lambda0
+    gr_lambda05
+    gr_lambda1
+    rossler_gr
 )
 
 foreach(case IN LISTS GOLDEN_CASES)

@@ -29,7 +29,7 @@ enum class Model {
 enum class Topology { Ring, Graph };
 
 // Random graph generation mode (implies Topology::Graph).
-enum class GraphGenerator { None, ErdosRenyi, WattsStrogatz, BarabasiAlbert };
+enum class GraphGenerator { None, ErdosRenyi, WattsStrogatz, BarabasiAlbert, RingRewire };
 
 // How control ("independent") units participate in the coupling sum.
 //   None              : every neighbour contributes.
@@ -137,6 +137,7 @@ struct SimConfig {
     int wsK = 0;
     double wsRewireProbability = 0.0;
     int baM = 0;
+    double ringRewireProbability = 0.0;
     ControlMode controlMode = ControlMode::None;
     int controlUnitsCount = 0;
     std::vector<int> controlUnits;

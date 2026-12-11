@@ -39,6 +39,9 @@ std::string graph_generator_suffix(const SimConfig& cfg) {
         case GraphGenerator::BarabasiAlbert:
             suffix = "_ba=" + std::to_string(cfg.baM);
             break;
+        case GraphGenerator::RingRewire:
+            suffix = "_gr=" + format_double(cfg.ringRewireProbability);
+            break;
         default:
             suffix = "";
     }

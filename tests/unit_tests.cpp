@@ -120,6 +120,47 @@ void test_ring_neighbors() {
     }
 }
 
+void test_ring_rewire_graph() {
+    // lambda = 0 should produce exactly the same neighbors as build_ring_neighbors
+    int N = 5;
+    int range = 2;
+    double lambda = 0.0;
+    auto rewired = nco::generate_ring_rewire_graph(N, range, lambda, 12345u);
+    auto ring = nco::build_ring_neighbors(N, range);
+    ASSERT_EQ(rewired.size(), ring.size());
+    for (int k = 0; k < N; ++k) {
+        ASSERT_EQ(rewired[k].size(), ring[k].size());
+        for (std::size_t i = 0; i < ring[k].size(); ++i) {
+            ASSERT_EQ(rewired[k][i].index, ring[k][i].index);
+            ASSERT_EQ(rewired[k][i].controlIndex, ring[k][i].controlIndex);
+            ASSERT_EQ(rewired[k][i].weight, ring[k][i].weight);
+        }
+    }
+
+    // lambda = 1 should produce a randomized graph with the same number of edges (N * range)
+    lambda = 1.0;
+    auto rand_graph = nco::generate_ring_rewire_graph(N, range, lambda, 12345u);
+    int expected_edges = N * range * 2; // each undirected edge counted twice in adjacency list
+    int actual_edges = 0;
+    for (int k = 0; k < N; ++k) {
+        actual_edges += static_cast<int>(rand_graph[k].size());
+    }
+    ASSERT_EQ(actual_edges, expected_edges);
+
+    // determinism: same seed gives the same graph (compare neighbor by neighbor)
+    auto rewired_a = nco::generate_ring_rewire_graph(N, range, 0.5, 9876u);
+    auto rewired_b = nco::generate_ring_rewire_graph(N, range, 0.5, 9876u);
+    ASSERT_EQ(rewired_a.size(), rewired_b.size());
+    for (int k = 0; k < N; ++k) {
+        ASSERT_EQ(rewired_a[k].size(), rewired_b[k].size());
+        for (std::size_t i = 0; i < rewired_a[k].size(); ++i) {
+            ASSERT_EQ(rewired_a[k][i].index, rewired_b[k][i].index);
+            ASSERT_EQ(rewired_a[k][i].controlIndex, rewired_b[k][i].controlIndex);
+            ASSERT_EQ(rewired_a[k][i].weight, rewired_b[k][i].weight);
+        }
+    }
+}
+
 void test_bit_flip() {
     std::vector<double> state = {1.0, 2.0, 3.0, 4.0, 5.0};
     nco::bit_flip(2, nco::Activity::Sin, state);

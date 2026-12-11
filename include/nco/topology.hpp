@@ -34,6 +34,11 @@ std::vector<std::vector<Neighbor>> generate_ws_graph(int N, int k, double p, std
 // Throws std::runtime_error if m <= 0 or m >= N.
 std::vector<std::vector<Neighbor>> generate_ba_graph(int N, int m, std::uint64_t seed);
 
+// Generate a ring rewire graph: start from a nearest-neighbor ring and rewire each edge with probability lambda.
+// Undirected; both adjacency directions added. Edge count conserved; lambda=0 yields the pure ring.
+// Throws std::runtime_error if N <= 0, range <= 0, 2*range >= N, or lambda ∉ [0,1].
+std::vector<std::vector<Neighbor>> generate_ring_rewire_graph(int N, int range, double lambda, std::uint64_t seed);
+
 // Build a random graph according to cfg.graphGenerator; sets cfg.range=1 if it was 0.
 std::vector<std::vector<Neighbor>> build_random_graph(const SimConfig& cfg);
 

@@ -35,6 +35,7 @@ python3 tests/run_golden_tests.py --build-dir build --case alz_sin
 - Models are dispatched in `src/models.cpp` via `state_dimension()`, `model_rhs()`, `model_observable()`, and `validate_model_config()`. Multi-dimensional states are flat, node-major `N * stateDim`.
 - To add a wrapper you must add both `src/wrappers/<name>.cpp` and the name to `NCO_WRAPPERS` in `CMakeLists.txt`. To add a model, extend `Model`/`ModelParameters` in `include/nco/config.hpp`, then registry, RHS, observable, random state, validation, filename params, CLI aliases, and tests.
 - Public headers live in `include/nco/` and use the `nco` namespace. Core is built with `-Wall -Wextra`.
+- Gradual ring reconnection (`GraphGenerator::RingRewire`, `-Gr λ`) is implemented in `src/topology.cpp:` `generate_ring_rewire_graph()`. It starts from the `-r` nearest-neighbor ring and rewires each edge with probability `λ ∈ [0,1]`; `λ=0` returns `build_ring_neighbors()` exactly; `λ=1` is a randomized graph with the same edge count.
 
 ## Do Not Break Legacy Compatibility
 
@@ -47,6 +48,7 @@ python3 tests/run_golden_tests.py --build-dir build --case alz_sin
 - Unwrapped ring index in `Neighbor::controlIndex` for control-unit membership.
 - Legacy positional `phase` binarization via `asin(sin(theta))`.
 - Transposed transient drop of `transient + 1` when nonzero; legacy `kM2Pi` misuse in bit-flip.
+- `-Gr` is additive; `λ=0` returns `build_ring_neighbors()` exactly and does not alter existing legacy ring behavior.
 
 ## Running Reproducibly
 
