@@ -66,5 +66,34 @@ done
 | Cumulative IC | `starting.txt$ |
 | Cumulative CUs | `control_units.txt$ |
 
+## 9.7 Transitions map — spatial LZ h/E (massive runs)
+
+For systematic `(ω, γ)` sweeps over many ring-reconnection probabilities `λ`, use `scripts/transitions_map.py`. It runs `nco` on each grid point, writes per-λ CSV checkpoints (`runs/run_<sig>/checkpoint_lambda_<λ>.csv`), estimates spatial **h** (LZ entropy density) and **E** (effective-measure complexity) on the binarised sin-activity, and emits prefixed PNG/PDF maps in `--plots-dir`.
+
+**Minimal example** (one Kuramoto point):
+
+```bash
+python3 scripts/transitions_map.py \
+    --model kuramoto \
+    --N 500 --T 2000 --last 100 \
+    --grid-size 1 --lambdas 0 \
+    --e-mode final \
+    --runs-dir /tmp/test_runs \
+    --lempel-dir /tmp/test_lempel \
+    --plots-dir /tmp/test_plots \
+    --jobs 1 --no-progress --dpi 80
+```
+
+Key behaviors:
+
+- Supported models: `kuramoto` (aliases `ck`, `adler-kuramoto`), `alz` (`alonso`, `adler-alonso`), `sakaguchi-kuramoto` (`sakaguchi`, `sk`).
+- `--grid-size N` builds an N × N `(ω, γ)` grid **per λ**; total points = `n_omega × n_gamma × len(lambdas)`.
+- `--last` must satisfy `0 < last < T/dt`.
+- Checkpoints allow **resuming** interrupted runs (re-run without `--fresh`; only missing points are recomputed).
+- `KeyboardInterrupt` keeps written checkpoints; exit status `130`.
+- LZ scratch is removed on success unless `--keep-intermediate`; CSV checkpoints are always retained.
+
+Full reference: [transitions-map](transitions-map.md).
+
 ---
 *For detailed Python/Mathematica scripts, see the external implementations directory and the WolframScript examples.*

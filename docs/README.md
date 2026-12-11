@@ -10,6 +10,7 @@ This is a self-contained study guide for the `nco` simulation framework. It cove
 - **Studying topology transitions?** [04‑topologies](04-topologies.md) covers rings, ER/WS/BA, and the `-Gr λ` gradual reconnection.
 - **Looking for a specific flag?** [05‑cli‑reference](05-cli-reference.md) is the complete flag table.
 - **Legacy compatibility?** [08‑legacy‑wrappers](08-legacy-wrappers.md) maps the 19 wrappers.
+- **Massive `(ω, γ)` sweeps over `λ`?** [transitions-map](transitions-map.md) documents `scripts/transitions_map.py`, the spatial LZ h/E workflow with checkpoint/resume.
 
 ## Chapter map
 
@@ -24,6 +25,7 @@ This is a self-contained study guide for the `nco` simulation framework. It cove
 | [07‑examples](07-examples.md) | Coverage matrix + curated recipes; λ sweep; K/W/Γ/N/Δt guidance; every model, generator, observable, control mode, output mode, input source, wrapper |
 | [08‑legacy‑wrappers](08-legacy-wrappers.md) | All 19 wrappers (11 legacy + 8 presets), CLI families, positional formats, parity policy |
 | [09‑analysis‑workflows](09-analysis-workflows.md) | Output → Lempel‑Ziv, spacetime plots, order parameter, Python/Mathematica stubs |
+| [transitions-map](transitions-map.md) | Spatial LZ h/E maps: `scripts/transitions_map.py`, `(ω, γ)` sweeps per λ, checkpoint/resume |
 | [10‑testing‑and‑reproducibility](10-testing-and-reproducibility.md) | Build, ctest, 26 golden + 1 unit cases, tolerance policy, adding cases |
 | [11‑references‑and‑glossary](11-references-and-glossary.md) | Model/topology citations, symbol table, glossary, further reading |
 
