@@ -24,12 +24,12 @@ cmake --build build -j
 ## Features
 
 - **10 oscillator models**: Kuramoto, ALZ, Sakaguchi‑Kuramoto, Winfree, theta‑neuron, Stuart‑Landau, FitzHugh‑Nagumo, Van der Pol, Rossler, Lorenz.
-- **5 graph generators**: ring (`-r`), explicit adjacency (`-A$), Erdős‑Rényi (`-Er p$), Watts‑Strogatz (`-Ws k p$), Barabási‑Albert (`-Ba m$), **gradual ring reconnection** (`-Gr λ$).
+- **5 graph generators**: ring (`-r`), explicit adjacency (`-A`), Erdős‑Rényi (`-Er p`), Watts‑Strogatz (`-Ws k p`), Barabási‑Albert (`-Ba m`), **gradual ring reconnection** (`-Gr λ`).
 - **Control units**: 4 gating modes, exclusive output, cumulative replay.
-- **Perturbation** (`-s$): single‑site bit‑flip sensitivity test.
-- **19 wrappers**: 11 legacy (positional) + 8 model‑preset flag‑style + unified `nco$ CLI.
+- **Perturbation** (`-s`): single‑site bit‑flip sensitivity test.
+- **19 wrappers**: 11 legacy (positional) + 8 model‑preset flag‑style + unified `nco` CLI.
 - **Output formats**: standard, transposed, binarized, transient, perturbation.
-- **Full reproducibility**: nonzero `--seed$ (`-S$), tolerance policy, golden‑test suite (27 ctest targets).
+- **Full reproducibility**: nonzero `--seed` (`-S`), tolerance policy, golden‑test suite (27 ctest targets).
 
 ---
 
@@ -49,19 +49,19 @@ This repo now ships a self‑contained documentation book under `docs/`:
 
 | Chapter | Topics |
 |---|---|
-| 01‑introduction | Software purpose, capabilities catalog, study paths |
-| 02‑mathematical‑foundations | State vector, ODE form, adjacency, order parameters, RKF45, reproducibility |
-| 03‑models | All 10 models with equations, parameters, observables |
-| 04‑topologies | Ring, ER, WS, BA, **‑Gr λ** gradual reconnection, small‑window λ regime |
-| 05‑cli‑reference | Complete flag table (incl. `-Er/-Ws/-Ba/-Gr$, aliases, defaults) |
-| 06‑control‑and‑perturbation | CUs, 4 modes, exclusive, cumulative, bit‑flip protocol |
-| 07‑examples | Coverage matrix + curated recipes (every model, generator, observable, control mode, output mode, input source, wrapper) |
-| 08‑legacy‑wrappers | 19 wrappers, CLI families, cumulative mode, parity policy |
-| 09‑analysis‑workflows | Lempel‑Ziv, spacetime plots, order parameter, analysis pipeline |
-| 10‑testing‑and‑reproducibility | Build, 26 golden + 1 unit cases, tolerance policy, adding cases |
-| 11‑references‑and‑glossary | Citations, symbol table, glossary, further reading |
+| **[01‑introduction](docs/01-introduction.md)** | Software purpose, capabilities catalog, study paths |
+| **[02‑mathematical‑foundations](docs/02-mathematical-foundations.md)** | State vector, ODE form, adjacency, order parameters, RKF45, reproducibility |
+| **[03‑models](docs/03-models.md)** | All 10 models with equations, parameters, observables |
+| **[04‑topologies](docs/04-topologies.md)** | Ring, ER, WS, BA, **‑Gr λ** gradual reconnection, small‑window λ regime |
+| **[05‑cli‑reference](docs/05-cli-reference.md)** | Complete flag table (incl. `-Er/-Ws/-Ba/-Gr`, aliases, defaults) |
+| **[06‑control‑and‑perturbation](docs/06-control-and-perturbation.md)** | CUs, 4 modes, exclusive, cumulative, bit‑flip protocol |
+| **[07‑examples](docs/07-examples.md)** | Coverage matrix + curated recipes (every model, generator, observable, control mode, output mode, input source, wrapper) |
+| **[08‑legacy‑wrappers](docs/08-legacy-wrappers.md)** | 19 wrappers, CLI families, cumulative mode, parity policy |
+| **[09‑analysis‑workflows](docs/09-analysis-workflows.md)** | Lempel‑Ziv, spacetime plots, order parameter, analysis pipeline |
+| **[10‑testing‑and‑reproducibility](docs/10-testing-and-reproducibility.md)** | Build, 26 golden + 1 unit cases, tolerance policy, adding cases |
+| **[11‑references‑and‑glossary](docs/11-references-and-glossary.md)** | Citations, symbol table, glossary, further reading |
 
-Start with `docs/README.md` (book index) and follow the reading order for your role (student / theoretician / experimentalist / legacy user).
+Start with **[`docs/README.md`](docs/README.md)** (book index) and follow the reading order for your role (student / theoretician / experimentalist / legacy user).
 
 ---
 
@@ -77,10 +77,10 @@ Start with `docs/README.md` (book index) and follow the reading order for your r
 }
 ```
 
-Metadata also provided in `CITATION.cff$ format for GitHub and Zenodo integration.
+Metadata also provided in `CITATION.cff` format for GitHub and Zenodo integration.
 
 ---
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0 or later** ([GPL‑3.0-or‑later](LICENSE$)).  The GNU Scientific Library (GSL) is likewise GPL‑3; distributed binaries of `nco$ inherit the GPL‑3 requirements.
+This project is licensed under the **GNU General Public License v3.0 or later** ([GPL‑3.0-or‑later](LICENSE)).  The GNU Scientific Library (GSL) is likewise GPL‑3; distributed binaries of `nco` inherit the GPL‑3 requirements.
