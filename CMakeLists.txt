@@ -49,6 +49,7 @@ add_library(nco_core STATIC
 target_include_directories(nco_core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
+    ${GSL_INCLUDE_DIRS}
 )
 target_compile_definitions(nco_core PUBLIC
     NCO_VERSION_STRING="${PROJECT_VERSION}"
